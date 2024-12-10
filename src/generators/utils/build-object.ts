@@ -1,0 +1,16 @@
+import { TrackingValue } from '../possible-values';
+
+export function buildObject<T>(
+  choices: Record<string, TrackingValue<unknown>[]>,
+  index: number,
+): T {
+  const out: Record<string, unknown> = {};
+  for (const [key, values] of Object.entries(choices)) {
+    const value = values[index % values.length]?.value;
+    if (value === null) {
+      continue;
+    }
+    out[key] = value;
+  }
+  return out as T;
+}

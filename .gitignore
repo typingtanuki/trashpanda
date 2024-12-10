@@ -1,0 +1,8 @@
+.hypothesis
+.idea
+dist
+node_modules
+trashpanda-*.json
+trashpanda-*.txt
+trashpanda-*.adoc
+
