@@ -1,8 +1,9 @@
+import { AbstractGenerator, TableCell } from './generator/abstract-generator';
 import { AsciidocGenerator } from './generator/asciidoc-generator';
-import { AbstractGenerator } from './generator/abstract-generator';
-import { Api } from '../utils/api';
-import { ApiResponseDetails, ErrorInfo, TestsForApi } from '../utils/types';
 import { TrackingValue } from '../generators/possible-values';
+import { Api } from '../utils/api';
+import { safeStringify } from '../utils/safe-stringify';
+import { ApiResponseDetails, ErrorInfo, TestsForApi } from '../utils/types';
 
 interface TableSettings {
   showGrid: boolean;
@@ -28,12 +29,14 @@ export class FileReporter {
 
   title(title: string): void {
     for (const generator of this.generators) {
+      generator.writeLine('');
       generator.formatSection(title, 1);
     }
   }
 
   section(section: string, anchor?: string): void {
     for (const generator of this.generators) {
+      generator.writeLine('');
       if (anchor) {
         generator.linkFrom('', anchor);
       }
@@ -43,50 +46,103 @@ export class FileReporter {
 
   subSection(section: string, anchor?: string): void {
     for (const generator of this.generators) {
+      generator.writeLine('');
       if (anchor) {
         generator.linkFrom('', anchor);
       }
-      generator.writeLine(section);
+      generator.formatSection(section, 3);
     }
   }
 
-  monospace(block: string): void {
+  line(line: string): void {
     for (const generator of this.generators) {
-      generator.writeLine(generator.monospace(block));
+      generator.writeLine(line);
     }
   }
 
-  table(data: string[][], settings: TableSettings): void {
+  monospace(block: string, multiline?: boolean, format?: string): void {
     for (const generator of this.generators) {
-      generator.startTable();
-      for (const line of Object.entries(data)) {
-        const header = line[0];
-        const value = line[1];
-        generator.tableRow(
-          {
-            value: header,
-            header: settings.firstColumnHeader,
-          },
-          {
-            value: formatValue(value),
-            header: false,
-          },
-        );
+      generator.writeLine(generator.monospace(block, multiline, format));
+    }
+  }
+
+  table(
+    header: string[],
+    data: Array<
+      string | TrackingValue<unknown> | Record<string, TrackingValue<unknown>>
+    >[],
+    settings: TableSettings,
+  ): void {
+    for (const generator of this.generators) {
+      generator.startTable(...header);
+      for (const line of data) {
+        let isFirst = true;
+        const row: TableCell[] = [];
+        for (const cell of line) {
+          this.tableCell(cell, row, isFirst, settings, generator);
+          isFirst = false;
+        }
+        generator.tableRow(...row);
       }
       generator.endTable();
     }
   }
 
-  private async makeGeneratorForCounter(api: string): Promise<void> {
+  private tableCell(
+    cell:
+      | string
+      | TrackingValue<unknown>
+      | Record<string, TrackingValue<unknown>>,
+    row: TableCell[],
+    isFirst: boolean,
+    settings: TableSettings,
+    generator: AbstractGenerator,
+  ): void {
+    let isHeader = settings.firstColumnHeader && isFirst;
+    if (!isHeader && isTrackingValue(cell)) {
+      row.push({
+        value: formatTrackingValue(cell, generator),
+        header: false,
+        style: 'a',
+        preventEscape: true,
+      });
+    } else if (!isHeader && isTrackingRecord(cell)) {
+      row.push({
+        value: formatTrackingMap(cell, generator),
+        header: false,
+        style: 'a',
+        preventEscape: true,
+      });
+    } else if (!isHeader && isValidJson(cell)) {
+      row.push({
+        value: formatObject(JSON.parse(cell), generator),
+        header: false,
+        style: 'a',
+        preventEscape: true,
+      });
+    } else {
+      row.push({
+        value: formatValue(cell),
+        header: isHeader,
+      });
+    }
+  }
+
+  private async makeGeneratorForCounter(
+    api: string,
+    counter: number,
+  ): Promise<void> {
     await this.close();
     const simpleApi = api.replaceAll('/', '_').replaceAll('\\', '_');
+    const fileName = `trashpanda-${this.projectName}-${simpleApi}-${counter}`;
     this.generators = [
-      new AsciidocGenerator(`trashpanda-${this.projectName}-${simpleApi}`, 1),
-      // new ExcelGenerator(`trashpanda-${this.projectName}-${simpleApi}`, false),
+      new AsciidocGenerator(fileName, 1),
+      // new ExcelGenerator(fileName, false),
     ];
     this.open();
   }
 
+  // eslint-disable-next-line sonarjs/cognitive-complexity
   async format(tests: TestsForApi): Promise<void> {
     this.title(`TrashPanda's Report for ${this.projectName}`);
 
@@ -95,20 +151,28 @@ export class FileReporter {
     ).length;
 
     let i = 0;
-
     for (const [api, methodInfo] of Object.entries(tests)) {
-      await this.makeGeneratorForCounter(api);
+      let repeater = 0;
+      await this.makeGeneratorForCounter(api, repeater);
       for (const [method, allTests] of Object.entries(methodInfo)) {
+        repeater++;
+
         if (allTests.flatMap((t) => t.errors).length === 0) {
           continue;
         }
         this.section(`${method.toUpperCase()} ${api}`);
         for (const test of allTests) {
           for (const error of test.errors) {
+            if (repeater % 100 === 0) {
+              repeater++;
+              await this.makeGeneratorForCounter(api, repeater);
+            }
+
             i++;
             this.formatError(error, i, totalErrors);
           }
         }
+        this.line('');
       }
     }
 
@@ -119,27 +183,26 @@ export class FileReporter {
     const { testName, test, response } = error;
     this.subSection(`${i}/${totalErrors} ${testName}`, `issue-${i}`);
     if (response.cause) {
+      this.line('');
       this.monospace(response.cause);
+      this.line('');
     }
     this.table(
+      ['~', '~'],
       [
-        ['url', response.url],
-        ['headers', JSON.stringify(response.headers)],
-        ['body', JSON.stringify(response.body)],
-        [
-          'path param.',
-          purgeLongStrings(error.test.api.resolvedPathParameters),
-        ],
-        [
-          'query param.',
-          purgeLongStrings(error.test.api.resolvedQueryParameters),
-        ],
-        ['status', `${response.status} ${response.statusText}`],
-        ['response', response.responseText],
+        ['Url', response.url],
+        ['Headers', safeStringify(response.headers)],
+        ['Body', response.body],
+        ['Path param.', error.test.api.resolvedPathParameters],
+        ['Query param.', error.test.api.resolvedQueryParameters],
+        ['Status', `${response.status} ${response.statusText}`],
+        ['Response', response.responseText],
+        ['Response Headers', safeStringify(response.responseHeaders)],
+        ['Duration', String(response.duration ?? -1) + 'ms'],
       ],
       { showGrid: true, firstColumnHeader: true },
     );
-    this.monospace(`${makeCommand(test.api, response)}`);
+    this.monospace(makeCommand(test.api, response), true, 'bash');
   }
 }
 
@@ -150,36 +213,82 @@ function makeCommand(api: Api, response: ApiResponseDetails): string {
   }
   if (response.body) {
     const escape = String.raw`\'`;
-    args += ` -d '${JSON.stringify(response.body.value).replaceAll("'", escape)}'`;
+    args += ` -d '${safeStringify(response.body.value).replaceAll("'", escape)}'`;
   }
-  return `curl -X '${api.method.toUpperCase()}' ${args} '${response.url}'`;
+  return `curl -X '${api.method.toUpperCase()}' ${args.trim()} '${response.url.trim()}'`;
 }
 
-function purgeLongStrings(data: {
-  [id: string]: TrackingValue<unknown>;
-}): string {
-  const out: { [id: string]: TrackingValue<unknown> } = {};
-  for (const [key, value] of Object.entries(data)) {
-    if (typeof value.value !== 'string') {
-      out[key] = value;
-    }
-
-    let v: string = value.value as string;
-    if (v.length > 20) {
-      v = v.slice(0, 10) + '[...]' + v.slice(-5);
-    }
-    out[key] = {
-      ...value,
-      value: v,
-    };
-  }
-  return JSON.stringify(out, null, 2);
+function purgeLongStrings<T>(data: T): T {
+  let str = safeStringify(data);
+  str = str.replaceAll(/((?:s\d+g)+)/g, '<long string>');
+  return JSON.parse(str) as T;
 }
 
 function formatValue(value: unknown): string {
   const strValue = String(value);
   if (strValue === '[object Object]') {
-    return JSON.stringify(true);
+    return safeStringify(true);
   }
   return strValue;
+}
+
+function isTrackingValue(value: unknown): value is TrackingValue<unknown> {
+  return (value as { pathOfInterest: unknown }).pathOfInterest !== undefined;
+}
+
+function isTrackingRecord(
+  value: unknown,
+): value is Record<string, TrackingValue<unknown>> {
+  if (typeof value !== 'object') {
+    return false;
+  }
+
+  const v = value as Record<string, TrackingValue<unknown>>;
+  for (const value of Object.values(v)) {
+    if (!isTrackingValue(value)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function formatObject(value: unknown, generator: AbstractGenerator): string {
+  return generator.monospace(
+    safeStringify(purgeLongStrings(value), null, 2),
+    true,
+    'json',
+  );
+}
+
+function formatTrackingValue(
+  value: TrackingValue<unknown>,
+  generator: AbstractGenerator,
+): string {
+  if (value.pathOfInterest.length > 1 || value.reasonOfInterest.length > 1) {
+    return (
+      formatObject(value.value, generator) +
+      `\nAt: ${value.pathOfInterest}: ${value.reasonOfInterest}`
+    );
+  }
+  return formatObject(value.value, generator);
+}
+
+function formatTrackingMap(
+  value: Record<string, TrackingValue<unknown>>,
+  generator: AbstractGenerator,
+): string {
+  return Object.entries(value)
+    .map((entry) => {
+      return entry[0] + ':\n' + formatTrackingValue(entry[1], generator);
+    })
+    .join('\n\n');
+}
+
+function isValidJson(value: unknown): value is string {
+  try {
+    JSON.parse(value as string);
+  } catch {
+    return false;
+  }
+  return true;
 }

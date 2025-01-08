@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
-import { TestCategories } from './configurator';
+
+import { TestSuites } from './configurator';
 import { HttpMethods } from '../schema/http-methods';
 
 export function isSuccess(status: number, method: HttpMethods): boolean {
@@ -32,9 +33,9 @@ export function handleCode(code: string, method: string): number {
 export function checkMissingStatus(
   possibleStatuses: number[],
   responseStatus: number,
-  extra: TestCategories[],
+  extra: TestSuites[],
 ): boolean {
-  if (!extra.includes(TestCategories.statuses)) {
+  if (!extra.includes(TestSuites.statuses)) {
     return false;
   }
   return !possibleStatuses.includes(responseStatus);

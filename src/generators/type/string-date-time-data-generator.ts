@@ -1,10 +1,11 @@
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import { TypeFormat, TypeType } from '../../schema/type-description';
 import {
   filterMinMaxLength,
   unfilterMinMaxLength,
 } from '../../utils/data-builder';
+import { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { TrackingValue } from '../possible-values';
-import { TypeFormat, TypeType } from '../../schema/type-description';
+import { Series } from '../series';
 
 export class StringDateTimeDataGenerator implements DataGenerator<string> {
   canHandle(properties: DataGeneratorProperties): boolean {
@@ -25,10 +26,12 @@ export class StringDateTimeDataGenerator implements DataGenerator<string> {
           value: '2024-11-13T12:41:29.014Z',
           pathOfInterest: properties.parameter.name,
           reasonOfInterest: '',
+          series: Series.Valid,
         },
       ],
       minLength,
       maxLength,
+      false,
     );
   }
 
@@ -42,15 +45,30 @@ export class StringDateTimeDataGenerator implements DataGenerator<string> {
           value: 'not a date',
           pathOfInterest: properties.parameter.name,
           reasonOfInterest: 'String',
+          series: Series.InvalidFormat,
         },
         {
           value: true,
           pathOfInterest: properties.parameter.name,
           reasonOfInterest: 'Boolean in date',
+          series: Series.WrongType,
+        },
+        {
+          value: 1,
+          pathOfInterest: properties.parameter.name,
+          reasonOfInterest: 'Int in date',
+          series: Series.WrongType,
+        },
+        {
+          value: '1',
+          pathOfInterest: properties.parameter.name,
+          reasonOfInterest: 'Int as string in date',
+          series: Series.InvalidFormat,
         },
       ],
       minLength,
       maxLength,
+      false,
     );
   }
 }

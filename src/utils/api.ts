@@ -1,4 +1,5 @@
 import { PossibleValues, TrackingValue } from '../generators/possible-values';
+import { OPTIONAL_BLANK } from '../generators/valid-generator';
 import { HttpMethods } from '../schema/http-methods';
 import { MediaTypeDescription } from '../schema/type-description';
 
@@ -20,7 +21,7 @@ export function resolveApiParameters(
   queryParameters: PossibleValues<unknown>[],
   pathParameters: PossibleValues<unknown>[],
   testIndex: number,
-): Api {
+): Api | null {
   let url = api.path;
   const resolvedPathParameters: Record<string, TrackingValue<unknown>> = {};
   const resolvedQueryParameters: Record<string, TrackingValue<unknown>> = {};
@@ -28,8 +29,12 @@ export function resolveApiParameters(
   for (const pathParameter of pathParameters) {
     const index = testIndex % pathParameter.values.length;
     const value = pathParameter.values[index];
-    if (value?.value === null || value?.value === undefined) {
-      continue;
+    if (
+      value?.value === null ||
+      value?.value === undefined ||
+      value?.value === OPTIONAL_BLANK
+    ) {
+      return null;
     }
 
     url = url.replaceAll(
@@ -45,7 +50,11 @@ export function resolveApiParameters(
     for (const queryParameter of queryParameters) {
       const index = testIndex % queryParameter.values.length;
       const value = queryParameter.values[index];
-      if (value?.value === null || value?.value === undefined) {
+      if (
+        value?.value === null ||
+        value?.value === undefined ||
+        value?.value === OPTIONAL_BLANK
+      ) {
         continue;
       }
 

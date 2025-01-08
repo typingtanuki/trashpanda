@@ -1,9 +1,13 @@
+import { resolveSchemaStrict } from '../../utils/swagger-utils';
 import { DataGenerator, DataGeneratorProperties } from '../data-generator';
-import { makeValidValues } from '../valid-generator';
 import { makeInvalidValues } from '../invalid-generator';
 import { TrackingValue } from '../possible-values';
-import { resolveSchemaStrict } from '../../utils/swagger-utils';
+import { Series } from '../series';
+import { makeValidValues } from '../valid-generator';
 
+/**
+ * Type matches exactly one of the specified type
+ */
 export class OneOfDataGenerator<V> implements DataGenerator<V> {
   canHandle(properties: DataGeneratorProperties): boolean {
     return (properties.parameter.schema?.oneOf ?? []).length > 0;
@@ -30,6 +34,7 @@ export class OneOfDataGenerator<V> implements DataGenerator<V> {
             value: e.value,
             pathOfInterest: properties.parameter.name + '.' + e.pathOfInterest,
             reasonOfInterest: e.reasonOfInterest,
+            series: Series.Valid,
           };
         }),
       );
@@ -58,6 +63,7 @@ export class OneOfDataGenerator<V> implements DataGenerator<V> {
             value: e.value,
             pathOfInterest: properties.parameter.name + '.' + e.pathOfInterest,
             reasonOfInterest: e.reasonOfInterest,
+            series: Series.Invalid,
           };
         }),
       );

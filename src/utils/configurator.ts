@@ -1,17 +1,23 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import {
   checkbox,
   confirm,
   input,
   password as inputPassword,
 } from '@inquirer/prompts';
-import path from 'node:path';
-import fs from 'node:fs';
-import { FileReporter } from './file-reporter';
 
-export enum TestCategories {
+import { FileReporter } from './file-reporter';
+import { safeStringify } from './safe-stringify';
+
+export enum TestSuites {
   statuses = 'statuses',
   large_payloads = 'large_payloads',
   xlarge_payloads = 'xlarge_payloads',
+  performance = 'performance',
+  side_injection = 'side_injection',
+  advanced_strings = 'advanced_strings',
 }
 
 export interface TrashPandaConfiguration {
@@ -22,9 +28,9 @@ export interface TrashPandaConfiguration {
   hasAuth: boolean;
   loginEndpoint: string;
   loginPayload: string;
-  token: string;
   skip: string[];
-  extra: TestCategories[];
+  match: string[];
+  suites: TestSuites[];
 }
 
 export async function interactiveConfiguration(): Promise<{
@@ -36,12 +42,12 @@ export async function interactiveConfiguration(): Promise<{
     api: '',
     user: '',
     password: '',
-    token: '',
     hasAuth: true,
     loginEndpoint: '',
     loginPayload: '',
     skip: [],
-    extra: [],
+    match: [],
+    suites: [],
   };
 
   let projectName: string = '';
@@ -67,7 +73,7 @@ export async function interactiveConfiguration(): Promise<{
       defaults = JSON.parse(
         fs.readFileSync(configFile, 'utf-8'),
       ) as TrashPandaConfiguration;
-      defaults.extra = defaults.extra || [];
+      defaults.suites = defaults.suites || [];
       defaults.skip = defaults.skip || [];
     }
   }
@@ -114,23 +120,43 @@ export async function interactiveConfiguration(): Promise<{
     default: blankToUndefined((defaults.skip ?? []).join(';')),
   });
 
-  const extra = await checkbox({
-    message: 'Select a package manager',
+  const match = await input({
+    message: 'APIs to match (; as delimiter):',
+    default: blankToUndefined((defaults.match ?? []).join(';')),
+  });
+
+  const suites = await checkbox({
+    message: 'Select tests suites',
     choices: [
       {
         name: 'API statuses',
-        value: TestCategories.statuses,
-        checked: defaults.extra.includes(TestCategories.statuses),
+        value: TestSuites.statuses,
+        checked: defaults.suites.includes(TestSuites.statuses),
+      },
+      {
+        name: 'Performance',
+        value: TestSuites.performance,
+        checked: defaults.suites.includes(TestSuites.performance),
+      },
+      {
+        name: 'Side Injection',
+        value: TestSuites.side_injection,
+        checked: defaults.suites.includes(TestSuites.side_injection),
+      },
+      {
+        name: 'Advanced String Tests',
+        value: TestSuites.advanced_strings,
+        checked: defaults.suites.includes(TestSuites.advanced_strings),
       },
       {
         name: 'Large payloads',
-        value: TestCategories.large_payloads,
-        checked: defaults.extra.includes(TestCategories.large_payloads),
+        value: TestSuites.large_payloads,
+        checked: defaults.suites.includes(TestSuites.large_payloads),
       },
       {
         name: 'XLarge payloads',
-        value: TestCategories.xlarge_payloads,
-        checked: defaults.extra.includes(TestCategories.xlarge_payloads),
+        value: TestSuites.xlarge_payloads,
+        checked: defaults.suites.includes(TestSuites.xlarge_payloads),
       },
     ],
   });
@@ -145,16 +171,16 @@ export async function interactiveConfiguration(): Promise<{
     api,
     user,
     password: blankToUndefined(password) ?? defaults.password,
-    token: defaults.token,
     hasAuth,
     loginEndpoint,
     loginPayload,
     skip: skip.split(';'),
-    extra,
+    match: match.split(';'),
+    suites: suites,
   };
 
   if (save) {
-    fs.writeFileSync(configFile, JSON.stringify(response, null, 4));
+    fs.writeFileSync(configFile, safeStringify(response, null, 4));
   }
 
   FileReporter.init(projectName);

@@ -1,10 +1,11 @@
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import { TypeFormat, TypeType } from '../../schema/type-description';
 import {
   filterMinMaxLength,
   unfilterMinMaxLength,
 } from '../../utils/data-builder';
+import { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { TrackingValue } from '../possible-values';
-import { TypeFormat, TypeType } from '../../schema/type-description';
+import { Series } from '../series';
 
 export class StringPasswordDataGenerator implements DataGenerator<string> {
   canHandle(properties: DataGeneratorProperties): boolean {
@@ -25,10 +26,12 @@ export class StringPasswordDataGenerator implements DataGenerator<string> {
           value: 'ABabcd1234$=!',
           pathOfInterest: properties.parameter.name,
           reasonOfInterest: '',
+          series: Series.Valid,
         },
       ],
       minLength,
       maxLength,
+      true,
     );
   }
 
@@ -43,16 +46,30 @@ export class StringPasswordDataGenerator implements DataGenerator<string> {
           value: 12,
           pathOfInterest: parameterName,
           reasonOfInterest: 'Number',
+          series: Series.WrongType,
         },
         {
           value: true,
           pathOfInterest: parameterName,
           reasonOfInterest: 'Boolean',
+          series: Series.WrongType,
         },
-        { value: '', pathOfInterest: parameterName, reasonOfInterest: 'Blank' },
+        {
+          value: '',
+          pathOfInterest: parameterName,
+          reasonOfInterest: 'Blank',
+          series: Series.InvalidCornerCase,
+        },
+        {
+          value: 'a',
+          pathOfInterest: parameterName,
+          reasonOfInterest: 'Single letter',
+          series: Series.InvalidCornerCase,
+        },
       ],
       minLength,
       maxLength,
+      true,
     );
   }
 }

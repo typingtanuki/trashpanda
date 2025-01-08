@@ -1,5 +1,5 @@
-import { References } from '../schema/references';
 import { ReferenceDescription } from '../schema/reference-description';
+import { References } from '../schema/references';
 import {
   TypeDescription,
   TypeFormat,

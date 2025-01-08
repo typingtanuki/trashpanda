@@ -1,6 +1,8 @@
+import { TestSuites } from '../../utils/configurator';
 import { unfilterMinMax, WildType } from '../../utils/data-builder';
-import { TrackingValue } from '../possible-values';
 import { GeneratorConfiguration } from '../generator-configuration';
+import { TrackingValue } from '../possible-values';
+import { Series } from '../series';
 
 export function invalidNumbers(
   parameterName: string,
@@ -14,30 +16,83 @@ export function invalidNumbers(
       value: 123,
       pathOfInterest: parameterName,
       reasonOfInterest: 'Simple Number',
+      series: Series.Valid,
     },
-    { value: 0, pathOfInterest: parameterName, reasonOfInterest: '0' },
-    { value: 1, pathOfInterest: parameterName, reasonOfInterest: '1' },
-    { value: -1, pathOfInterest: parameterName, reasonOfInterest: '-1' },
-    { value: 'a', pathOfInterest: parameterName, reasonOfInterest: 'Letter a' },
+    {
+      value: 0,
+      pathOfInterest: parameterName,
+      reasonOfInterest: '0',
+      series: Series.Valid,
+    },
+    {
+      value: 1,
+      pathOfInterest: parameterName,
+      reasonOfInterest: '1',
+      series: Series.Valid,
+    },
+    {
+      value: -1,
+      pathOfInterest: parameterName,
+      reasonOfInterest: '-1',
+      series: Series.Valid,
+    },
+    {
+      value: 'a',
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Letter a',
+      series: Series.WrongType,
+    },
+    {
+      value: Number.NaN,
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Not a number',
+      series: Series.SpecialValue,
+    },
+    {
+      value: Number.NEGATIVE_INFINITY,
+      pathOfInterest: parameterName,
+      reasonOfInterest: '-Infinity',
+      series: Series.SpecialValue,
+    },
+    {
+      value: Number.POSITIVE_INFINITY,
+      pathOfInterest: parameterName,
+      reasonOfInterest: '+Infinity',
+      series: Series.SpecialValue,
+    },
     {
       value: 'あ',
       pathOfInterest: parameterName,
       reasonOfInterest: 'Hiragana',
+      series: Series.WrongType,
     },
-    { value: '#', pathOfInterest: parameterName, reasonOfInterest: 'Symbol' },
+    {
+      value: '１',
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Double byte number',
+      series: Series.InvalidCornerCase,
+    },
+    {
+      value: '#',
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Symbol',
+      series: Series.WrongType,
+    },
   ];
 
-  if (config.dbOversizeTest) {
+  if (config.suites.includes(TestSuites.large_payloads)) {
     integer.push(
       {
         value: Number.MAX_SAFE_INTEGER,
         pathOfInterest: parameterName,
         reasonOfInterest: 'MAX_SAFE_INTEGER',
+        series: Series.ValidCornerCase,
       },
       {
         value: Number.MIN_SAFE_INTEGER,
         pathOfInterest: parameterName,
         reasonOfInterest: 'MIN_SAFE_INTEGER',
+        series: Series.ValidCornerCase,
       },
     );
   }
@@ -47,13 +102,21 @@ export function invalidNumbers(
       value: minimum,
       pathOfInterest: parameterName,
       reasonOfInterest: 'Minimum',
+      series: Series.ValidCornerCase,
+    });
+    integer.push({
+      value: minimum - 1,
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Minimum',
+      series: Series.InvalidCornerCase,
     });
   }
   if (maximum !== undefined) {
     integer.push({
-      value: maximum,
+      value: maximum + 1,
       pathOfInterest: parameterName,
       reasonOfInterest: 'Maximum',
+      series: Series.InvalidCornerCase,
     });
   }
 
@@ -67,36 +130,47 @@ export function invalidNumbers(
       value: 123.456,
       pathOfInterest: parameterName,
       reasonOfInterest: 'Float',
+      series: Series.Valid,
     },
     {
       value: 0.123,
       pathOfInterest: parameterName,
       reasonOfInterest: 'Simple float',
+      series: Series.Valid,
     },
     {
       value: -123.456,
       pathOfInterest: parameterName,
       reasonOfInterest: 'Negative Float',
+      series: Series.Valid,
     },
     {
       value: -0.123,
       pathOfInterest: parameterName,
       reasonOfInterest: 'Negative Float',
+      series: Series.Valid,
     },
-    { value: 0.5, pathOfInterest: parameterName, reasonOfInterest: 'Float' },
+    {
+      value: 0.5,
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Float',
+      series: Series.Valid,
+    },
   ];
 
-  if (config.dbOversizeTest) {
+  if (config.suites.includes(TestSuites.large_payloads)) {
     integer.push(
       {
         value: Number.MAX_VALUE,
         pathOfInterest: parameterName,
         reasonOfInterest: 'MAX_VALUE',
+        series: Series.Valid,
       },
       {
         value: Number.MIN_VALUE,
         pathOfInterest: parameterName,
         reasonOfInterest: 'MIN_VALUE',
+        series: Series.Valid,
       },
     );
   }

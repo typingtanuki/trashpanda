@@ -1,10 +1,11 @@
-import { TrashPandaConfiguration } from './configurator';
 import { CliManager } from './cli-manager';
+import { TrashPandaConfiguration } from './configurator';
+import { safeStringify } from './safe-stringify';
+import { sleep } from './test-runner';
 
 export async function getToken(
   configuration: TrashPandaConfiguration,
 ): Promise<string> {
-  CliManager.log('Getting new auth token...');
   const headers: Record<string, string> = {};
   const config: RequestInit = {
     method: 'POST',
@@ -20,12 +21,23 @@ export async function getToken(
     .replaceAll('{password}', configuration.password);
 
   const url = configuration.api + configuration.loginEndpoint;
-  const response = await fetch(url, config);
+  let retries = 30;
+  while (retries > 0) {
+    retries--;
+    try {
+      const response = await fetch(url, config);
 
-  const payload: { accessToken: string } = await response.json();
-  if (!payload.accessToken) {
-    CliManager.error(JSON.stringify(response, null, 2));
-    throw new Error('Could not get auth token');
+      const payload: { accessToken: string } = await response.json();
+      if (payload.accessToken) {
+        return 'Bearer ' + payload.accessToken;
+      }
+
+      CliManager.error(safeStringify(response, null, 2));
+    } catch (error) {
+      CliManager.error(error);
+    }
+    await sleep(5000);
   }
-  return 'Bearer ' + payload.accessToken;
+
+  throw new Error('Could not get auth token');
 }

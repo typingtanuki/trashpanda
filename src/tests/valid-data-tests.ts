@@ -1,8 +1,8 @@
-import { Test, TestGeneratorParameters } from '../utils/types';
+import { checkValidation } from './check-validation';
 import { computeMaxVariations } from '../generators/possible-values';
 import { resolveApiParameters } from '../utils/api';
-import { checkValidation } from './check-validation';
 import { TrashPandaConfiguration } from '../utils/configurator';
+import { Test, TestGeneratorParameters } from '../utils/types';
 
 export function addValidDataTests(
   index: number,
@@ -35,13 +35,16 @@ export function addValidDataTests(
         validPathParameterVariations,
         j,
       );
+      if (successApi === null) {
+        continue;
+      }
 
       out.push({
         api: successApi,
         name: `${i} Valid token, valid data`,
         expectSuccess: true,
-        executor: () => {
-          return checkValidation(successApi, true, body, configuration);
+        executor: (token: string) => {
+          return checkValidation(successApi, token, true, body, configuration);
         },
         errors: [],
       });
@@ -57,13 +60,16 @@ export function addValidDataTests(
         validPathParameterVariations,
         j,
       );
+      if (successApi === null) {
+        continue;
+      }
 
       out.push({
         api: successApi,
         name: `${i} Valid token, large data`,
         expectSuccess: true,
-        executor: () => {
-          return checkValidation(successApi, true, body, configuration);
+        executor: (token: string) => {
+          return checkValidation(successApi, token, true, body, configuration);
         },
         errors: [],
       });

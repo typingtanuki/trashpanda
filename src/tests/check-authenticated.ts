@@ -1,15 +1,17 @@
+import { match, P } from 'ts-pattern';
+
+import { TrackingValue } from '../generators/possible-values';
 import { Api } from '../utils/api';
 import { TrashPandaConfiguration } from '../utils/configurator';
-import { ApiResponseDetails } from '../utils/types';
 import { rest, RestResponse } from '../utils/rest';
-import { match, P } from 'ts-pattern';
+import { safeStringify } from '../utils/safe-stringify';
 import {
   checkMissingStatus,
   isServerFailure,
   isSuccess,
   isValidation,
 } from '../utils/status-utils';
-import { TrackingValue } from '../generators/possible-values';
+import { ApiResponseDetails } from '../utils/types';
 
 export async function checkAuthenticated(
   api: Api,
@@ -62,7 +64,7 @@ export async function checkAuthenticated(
         expectSuccess: true,
       },
       (value) => {
-        return `Unexpected 401 for ${JSON.stringify(value)}`;
+        return `Unexpected 401 for ${safeStringify(value)}`;
       },
     )
     .with(
@@ -80,7 +82,7 @@ export async function checkAuthenticated(
         expectSuccess: false,
       },
       (value) => {
-        return `Could access API without authentication for ${JSON.stringify(value)}`;
+        return `Could access API without authentication for ${safeStringify(value)}`;
       },
     )
     .with(
@@ -93,7 +95,7 @@ export async function checkAuthenticated(
       },
     )
     .otherwise((value) => {
-      return `OK? ${response.status} ${response.responseText} for ${JSON.stringify(value)}`;
+      return `OK? ${response.status} ${response.responseText} for ${safeStringify(value)}`;
     });
 
   if (
@@ -101,7 +103,7 @@ export async function checkAuthenticated(
     checkMissingStatus(
       api.possibleStatuses,
       response.status,
-      configuration.extra,
+      configuration.suites,
     )
   ) {
     // We succeeded, but the status is undocumented
@@ -109,12 +111,9 @@ export async function checkAuthenticated(
   }
 
   return {
+    ...response,
     cause,
     body,
-    headers: response.headers,
-    responseText: response.responseText,
-    status: response.status,
-    statusText: response.statusText,
     url: configuration.api + api.path,
   };
 }

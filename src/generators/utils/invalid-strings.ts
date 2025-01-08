@@ -1,79 +1,107 @@
+import { TestSuites } from '../../utils/configurator';
+import { unfilterMinMaxLength, WildType } from '../../utils/data-builder';
 import {
-  stringOfLength,
-  unfilterMinMaxLength,
-  WildType,
-} from '../../utils/data-builder';
+  GeneratorConfiguration,
+  ParameterLocation,
+} from '../generator-configuration';
 import { TrackingValue } from '../possible-values';
-import { GeneratorConfiguration } from '../generator-configuration';
+import { Series } from '../series';
+import { allStrings } from './strings/all-strings';
+import { BLANK_CHARS_BASIC } from './valid-strings';
 
 export function invalidStrings(
   parameterName: string,
-  settings: GeneratorConfiguration,
-  minLength?: number,
-  maxLength?: number,
+  config: GeneratorConfiguration,
+  minLength: number | undefined,
+  maxLength: number | undefined,
+  trimmed: boolean,
+  tests: TestSuites[],
 ): TrackingValue<WildType>[] {
-  const basicStrings: TrackingValue<string>[] = [
-    { value: 'test', pathOfInterest: parameterName, reasonOfInterest: 'Test' },
-    { value: 'a', pathOfInterest: parameterName, reasonOfInterest: 'a' },
-    {
-      value: '0',
-      pathOfInterest: parameterName,
-      reasonOfInterest: 'Number as string',
-    },
-    {
-      value: 'あ',
-      pathOfInterest: parameterName,
-      reasonOfInterest: 'Hiragana',
-    },
-    stringOfLength(parameterName, 10),
-    stringOfLength(parameterName, 129),
-    stringOfLength(parameterName, 257),
-    stringOfLength(parameterName, 513),
-    stringOfLength(parameterName, 1025),
-  ];
-  if (settings.canBeBlank) {
-    basicStrings.push({
-      value: '',
-      pathOfInterest: parameterName,
-      reasonOfInterest: 'Blank',
-    });
-  }
-
-  if (minLength && minLength > 1) {
-    basicStrings.push(stringOfLength(parameterName, minLength - 1));
-  }
-  if (maxLength && maxLength > 1) {
-    basicStrings.push(stringOfLength(parameterName, maxLength + 1));
-  }
-  const out: TrackingValue<WildType>[] = unfilterMinMaxLength(
-    basicStrings,
+  const outOfBound = unfilterMinMaxLength(
+    allStrings(parameterName, minLength, maxLength, tests),
     minLength,
     maxLength,
+    trimmed,
   );
-  if (!settings.flattensToString) {
-    out.push(
-      {
-        value: true,
-        pathOfInterest: parameterName,
-        reasonOfInterest: 'Boolean true',
-      },
-      {
-        value: false,
-        pathOfInterest: parameterName,
-        reasonOfInterest: 'Boolean false',
-      },
-      { value: 1, pathOfInterest: parameterName, reasonOfInterest: 'Number 1' },
-      {
-        value: -1,
-        pathOfInterest: parameterName,
-        reasonOfInterest: 'Number -1',
-      },
-      {
-        value: Number.MAX_SAFE_INTEGER,
-        pathOfInterest: parameterName,
-        reasonOfInterest: 'Number MAX_SAFE_INTEGER',
-      },
-    );
+
+  return removeInvalidUrlStrings(config.parameterLocation, [
+    ...outOfBound,
+    {
+      value: true,
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Boolean true',
+      series: Series.WrongType,
+    },
+    {
+      value: false,
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Boolean false',
+      series: Series.WrongType,
+    },
+    {
+      value: 1,
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Number 1',
+      series: Series.WrongType,
+    },
+    {
+      value: -1,
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Number -1',
+      series: Series.WrongType,
+    },
+    {
+      value: Number.MAX_SAFE_INTEGER,
+      pathOfInterest: parameterName,
+      reasonOfInterest: 'Number MAX_SAFE_INTEGER',
+      series: Series.WrongType,
+    },
+  ]);
+}
+
+export function removeInvalidUrlStrings<T>(
+  parameterLocation: ParameterLocation,
+  values: TrackingValue<T>[],
+): TrackingValue<T>[] {
+  const isUrl =
+    parameterLocation === ParameterLocation.Query ||
+    parameterLocation === ParameterLocation.Path;
+  if (!isUrl) {
+    return values;
+  }
+
+  const out: TrackingValue<T>[] = [];
+  for (const value of values) {
+    if (typeof value.value !== 'string') {
+      continue;
+    }
+
+    const v: string = value.value;
+
+    let hasInvalidCharacters = false;
+    for (const c of [
+      '#',
+      '/',
+      '\\',
+      '%',
+      '?',
+      '&',
+      '..',
+      ...BLANK_CHARS_BASIC,
+    ]) {
+      hasInvalidCharacters = hasInvalidCharacters || v.includes(c);
+      if (hasInvalidCharacters) {
+        break;
+      }
+    }
+
+    if (hasInvalidCharacters) {
+      continue;
+    }
+
+    if (v.trim().length > 1) {
+      out.push(value);
+    }
   }
   return out;
 }

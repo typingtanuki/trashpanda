@@ -1,5 +1,7 @@
-import { Bar as CliBar, MultiBar, Presets } from 'cli-progress';
 import * as colors from 'ansi-colors';
+import { Bar as CliBar, MultiBar, Presets } from 'cli-progress';
+
+import { safeStringify } from './safe-stringify';
 
 const MAX_LINE_WIDTH = 110;
 
@@ -246,7 +248,7 @@ export class CliManager {
 
     let strBody = String(body);
     if (strBody === '[object Object]') {
-      strBody = JSON.stringify(body, null, 2);
+      strBody = safeStringify(body, null, 2);
     }
 
     const message = strBody.split('\n').map((line: string): string[] => {

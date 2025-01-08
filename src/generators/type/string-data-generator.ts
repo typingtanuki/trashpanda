@@ -1,11 +1,13 @@
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { randomUUID } from 'node:crypto';
-import { CliManager } from '../../utils/cli-manager';
-import { TrackingValue } from '../possible-values';
-import { WildType } from '../../utils/data-builder';
-import { validStrings } from '../utils/valid-strings';
-import { invalidStrings } from '../utils/invalid-strings';
+
 import { TypeType } from '../../schema/type-description';
+import { CliManager } from '../../utils/cli-manager';
+import { WildType } from '../../utils/data-builder';
+import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import { TrackingValue } from '../possible-values';
+import { Series } from '../series';
+import { invalidStrings } from '../utils/invalid-strings';
+import { validStrings } from '../utils/valid-strings';
 
 export class StringDataGenerator implements DataGenerator<string> {
   canHandle(properties: DataGeneratorProperties): boolean {
@@ -17,13 +19,17 @@ export class StringDataGenerator implements DataGenerator<string> {
     const minLength = properties.parameter.schema?.minLength;
     const maxLength = properties.parameter.schema?.maxLength;
 
-    if (format) {
+    const trimmed = format === 'trimmed-string';
+
+    if (format && format !== 'trimmed-string') {
       CliManager.log(`Unknown string format: ${format}`);
       return validStrings(
         properties.parameter.name,
         properties.config,
         minLength,
         minLength,
+        false,
+        properties.suites,
       );
     }
 
@@ -36,17 +42,21 @@ export class StringDataGenerator implements DataGenerator<string> {
           value: randomUUID(),
           reasonOfInterest: '',
           pathOfInterest: properties.parameter.name,
+          series: Series.Valid,
         },
         {
           value: 'test-id',
           reasonOfInterest: '',
           pathOfInterest: properties.parameter.name,
+          series: Series.Valid,
         },
         ...validStrings(
           properties.parameter.name,
           properties.config,
           minLength,
           maxLength,
+          trimmed,
+          properties.suites,
         ),
       ];
     }
@@ -55,6 +65,8 @@ export class StringDataGenerator implements DataGenerator<string> {
       properties.config,
       minLength,
       maxLength,
+      trimmed,
+      properties.suites,
     );
   }
 
@@ -63,13 +75,17 @@ export class StringDataGenerator implements DataGenerator<string> {
     const minLength = properties.parameter.schema?.minLength;
     const maxLength = properties.parameter.schema?.maxLength;
 
-    if (format) {
+    const trimmed = format === 'trimmed-string';
+
+    if (format && format !== 'trimmed-string') {
       CliManager.log(`Unknown string format: ${format}`);
       return invalidStrings(
         properties.parameter.name,
         properties.config,
         minLength,
         maxLength,
+        false,
+        properties.suites,
       );
     }
     return invalidStrings(
@@ -77,6 +93,8 @@ export class StringDataGenerator implements DataGenerator<string> {
       properties.config,
       minLength,
       maxLength,
+      trimmed,
+      properties.suites,
     );
   }
 }

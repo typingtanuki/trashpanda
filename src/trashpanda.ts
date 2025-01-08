@@ -1,10 +1,9 @@
 import { confirm } from '@inquirer/prompts';
-import { ApiManager } from './api-manager';
 
-import { BarType, CliManager } from './utils/cli-manager';
+import { ApiManager } from './api-manager';
 import { Reporter } from './report/reporter';
+import { BarType, CliManager } from './utils/cli-manager';
 import { interactiveConfiguration } from './utils/configurator';
-import { getToken } from './utils/rest-token';
 import { runTestsForApi } from './utils/test-runner';
 
 const logo: string = `
@@ -42,17 +41,16 @@ async function trash(args: string[]): Promise<void> {
   let allFailuresCount = 0;
 
   const apiBar = CliManager.makeBar(apis.apis.length, 'APIs', BarType.COUNT);
-  const bar = CliManager.makeBar(0, 'Tests', BarType.COUNT);
+  const testBar = CliManager.makeBar(0, 'Tests', BarType.COUNT);
   const failBar = CliManager.makeBar(0, 'Failures', BarType.COUNT);
 
   try {
     for (const api of apis.apis) {
       apiBar?.increment();
-      bar?.ping();
+      testBar?.ping();
       failBar?.ping();
 
-      if (config.hasAuth && Date.now() - tokenCreationTime > 10 * 60 * 1000) {
-        config.token = await getToken(config);
+      if (config.hasAuth && Date.now() - tokenCreationTime > 60 * 1000) {
         tokenCreationTime = Date.now();
       }
 
@@ -65,10 +63,10 @@ async function trash(args: string[]): Promise<void> {
         Object.values(t).flat(),
       );
       allTestsCount += allTests.length;
-      bar?.setTotal(allTestsCount);
+      testBar?.setTotal(allTestsCount);
       failBar?.setTotal(allTestsCount);
 
-      const apiNames: string[] = Object.keys(tests);
+      let apiNames: string[] = Object.keys(tests);
       apiNames.sort();
 
       let hasFailure = false;
@@ -77,11 +75,13 @@ async function trash(args: string[]): Promise<void> {
         methods.sort();
 
         const testsFailures = await runTestsForApi(
-          bar,
+          apiBar,
+          testBar,
           failBar,
           tests,
           methods,
           apiName,
+          config,
         );
         allFailuresCount += testsFailures;
         hasFailure = hasFailure || testsFailures > 0;
@@ -93,7 +93,7 @@ async function trash(args: string[]): Promise<void> {
       }
     }
   } finally {
-    bar?.stop();
+    testBar?.stop();
     failBar?.stop();
     apiBar?.stop();
   }

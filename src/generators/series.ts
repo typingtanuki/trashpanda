@@ -1,0 +1,15 @@
+export enum Series {
+  ArrayBounds = 'ArrayBounds',
+  InvalidFormat = 'InvalidFormat',
+  SpecialValue = 'SpecialValue',
+  Valid = 'Valid',
+  Invalid = 'Invalid',
+  ValidSpecial = 'ValidSpecial',
+  InvalidSpecial = 'InvalidSpecial',
+  ValidInjectionAttempt = 'ValidInjectionAttempt',
+  ValidCornerCase = 'ValidCornerCase',
+  InvalidCornerCase = 'InvalidCornerCase',
+  ValidCoerce = 'ValidCoerce',
+  WrongType = 'WrongType',
+  NotAChoice = 'NotAChoice',
+}

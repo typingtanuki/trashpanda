@@ -1,9 +1,10 @@
 import { OpenAPIV3 } from 'openapi-types';
+
 import { Api } from './api';
 import { PossibleValues, TrackingValue } from '../generators/possible-values';
+import { References } from '../schema/references';
 
 import PathsObject = OpenAPIV3.PathsObject;
-import { References } from '../schema/references';
 
 export interface SecuredPath {
   security?: [{ [id: string]: string[] }];
@@ -19,7 +20,7 @@ export interface Test {
   api: Api;
   name: string;
   expectSuccess: boolean;
-  executor: () => Promise<ApiResponseDetails>;
+  executor: (token: string) => Promise<ApiResponseDetails>;
   errors: ErrorInfo[];
 }
 
@@ -31,6 +32,8 @@ export interface ApiResponseDetails {
   status: number;
   statusText: string;
   responseText: string;
+  responseHeaders: Record<string, string>;
+  duration: number;
 }
 
 export interface TestGeneratorParameters {

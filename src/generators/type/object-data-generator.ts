@@ -1,16 +1,20 @@
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
-import { makeValidValues } from '../valid-generator';
-import { makeInvalidValues } from '../invalid-generator';
-import { shuffle } from '../../utils/list';
-import { MAX_DEPTH } from '../data-generator-utils';
-import { TrackingValue } from '../possible-values';
-import { buildObject } from '../utils/build-object';
 import { TypeDescription, TypeType } from '../../schema/type-description';
+import { shuffle } from '../../utils/list';
 import { resolveSchemaStrict } from '../../utils/swagger-utils';
+import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import { MAX_DEPTH } from '../data-generator-utils';
+import { makeInvalidValues } from '../invalid-generator';
+import { TrackingValue } from '../possible-values';
+import { Series } from '../series';
+import { buildObject } from '../utils/build-object';
+import { makeValidValues } from '../valid-generator';
 
 export class ObjectDataGenerator<V> implements DataGenerator<V> {
   canHandle(properties: DataGeneratorProperties): boolean {
-    return properties.parameter.schema?.type === TypeType.Object;
+    if (properties.parameter.schema?.type === TypeType.Object) {
+      return true;
+    }
+    return Boolean(properties.parameter.schema?.properties);
   }
 
   makeValid(properties: DataGeneratorProperties): TrackingValue<V>[] {
@@ -25,6 +29,7 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
             value: null as unknown as V,
             pathOfInterest: '.',
             reasonOfInterest: 'Max depth reached',
+            series: Series.ValidCornerCase,
           },
         ];
       }
@@ -39,6 +44,7 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
         properties.config,
         properties.depth + 1,
       );
+
       maxChoice = Math.max(maxChoice, values.length);
       shuffle(values);
       choices[parameterName] = values;
@@ -50,6 +56,7 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
         value: buildObject<V>(choices, i),
         pathOfInterest: '.',
         reasonOfInterest: '',
+        series: Series.Valid,
       });
     }
     return out;
@@ -80,6 +87,7 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
               value: null as unknown as V,
               pathOfInterest: '.',
               reasonOfInterest: 'Max depth reached',
+              series: Series.InvalidCornerCase,
             },
           ];
         }
@@ -115,6 +123,7 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
           value: buildObject<V>(choices, i),
           reasonOfInterest: `Invalid ${invalid.reasonOfInterest}`,
           pathOfInterest: targetName + '.' + invalid.pathOfInterest,
+          series: Series.Invalid,
         });
       }
     }

@@ -1,15 +1,19 @@
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
-import { makeValidValues } from '../valid-generator';
-import { makeInvalidValues } from '../invalid-generator';
-import { pickOne, shuffle } from '../../utils/list';
-import { TrackingValue } from '../possible-values';
-import { filterPayloadSize } from '../utils/filter-payload-size';
 import { TypeType } from '../../schema/type-description';
+import { pickOne, shuffle } from '../../utils/list';
 import { resolveSchema } from '../../utils/swagger-utils';
+import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import { makeInvalidValues } from '../invalid-generator';
+import { TrackingValue } from '../possible-values';
+import { Series } from '../series';
+import { filterPayloadSize } from '../utils/filter-payload-size';
+import { makeValidValues, OPTIONAL_BLANK } from '../valid-generator';
 
 export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
   canHandle(properties: DataGeneratorProperties): boolean {
-    return properties.parameter.schema?.type === TypeType.Array;
+    if (properties.parameter.schema?.type === TypeType.Array) {
+      return true;
+    }
+    return Boolean(properties.parameter.schema?.items);
   }
 
   makeValid(properties: DataGeneratorProperties): TrackingValue<V[]>[] {
@@ -36,7 +40,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
       properties.config,
       properties.depth + 1,
     )) {
-      if (notExists(value.value)) {
+      if (!notExists(value.value)) {
         possible.push(value);
       }
     }
@@ -51,6 +55,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
       value: [],
       reasonOfInterest: '',
       pathOfInterest: properties.parameter.name,
+      series: Series.Valid,
     };
     let i = 0;
 
@@ -63,6 +68,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
       value: [...current.value],
       reasonOfInterest: 'Minimum size',
       pathOfInterest: properties.parameter.name,
+      series: Series.ArrayBounds,
     });
 
     // Add arrays every 10 items until max length
@@ -74,6 +80,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
           value: [...current.value],
           reasonOfInterest: 'Acceptable size',
           pathOfInterest: properties.parameter.name,
+          series: Series.Valid,
         });
       }
     }
@@ -83,6 +90,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
       value: [...current.value],
       reasonOfInterest: 'Maximum size',
       pathOfInterest: properties.parameter.name,
+      series: Series.ArrayBounds,
     });
 
     return filterPayloadSize(out);
@@ -157,12 +165,18 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
     maxLength: number | undefined,
     possibleGood: TrackingValue<V>[],
   ): TrackingValue<V[]>[] {
+    if (possibleGood.length === 0) {
+      // CHECK: Check when this happens
+      return [];
+    }
+
     let out: TrackingValue<V[]>[] = [];
 
     let current: TrackingValue<V[]> = {
       value: [],
       reasonOfInterest: 'Invalid size',
       pathOfInterest: parameterName,
+      series: Series.ArrayBounds,
     };
     let i = 0;
 
@@ -170,12 +184,17 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
     if (minLength > 0) {
       while (i < minLength - 1) {
         i++;
-        current.value.push(pickOne(possibleGood).value);
+        const picked = pickOne(possibleGood);
+        if (!picked) {
+          continue;
+        }
+        current.value.push(picked.value);
       }
       out.push({
         value: [...current.value],
         reasonOfInterest: 'Array too small by 1',
         pathOfInterest: parameterName,
+        series: Series.ArrayBounds,
       });
     }
 
@@ -183,12 +202,17 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
     if (maxLength !== undefined) {
       while (i < maxLength + 1) {
         i++;
-        current.value.push(pickOne(possibleGood).value);
+        const picked = pickOne(possibleGood);
+        if (!picked) {
+          continue;
+        }
+        current.value.push(picked.value);
       }
       out.push({
         value: [...current.value],
         reasonOfInterest: 'Array too big by 1',
         pathOfInterest: parameterName,
+        series: Series.ArrayBounds,
       });
     }
     return out;
@@ -212,6 +236,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
         value: [],
         reasonOfInterest: 'Invalid content',
         pathOfInterest: parameterName,
+        series: Series.Valid,
       };
       let i = 0;
 
@@ -227,6 +252,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
           current.value.push(bad.value);
           current.pathOfInterest = '[]' + bad.pathOfInterest;
           current.reasonOfInterest = `Invalid Content: ${bad.reasonOfInterest}`;
+          current.series = bad.series;
         }
         // Fill with good
         current.value.push(pickOne(possibleGood).value);
@@ -236,6 +262,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
         value: [...current.value],
         reasonOfInterest: current.reasonOfInterest,
         pathOfInterest: current.pathOfInterest,
+        series: current.series,
       });
     }
     return out;
@@ -252,12 +279,13 @@ function mergeData<T>(
         value: value.value,
         pathOfInterest: value.pathOfInterest,
         reasonOfInterest: value.reasonOfInterest,
+        series: value.series,
       });
     }
   }
   return out;
 }
 
-function notExists<T>(v: T | null | undefined): boolean {
-  return v === null || v === undefined;
+function notExists<T>(v: T | null | undefined | string): boolean {
+  return v === null || v === undefined || v === OPTIONAL_BLANK;
 }

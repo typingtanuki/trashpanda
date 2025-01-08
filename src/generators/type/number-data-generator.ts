@@ -1,9 +1,9 @@
+import { TypeType } from '../../schema/type-description';
 import { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { TrackingValue } from '../possible-values';
+import { invalidNumbers } from '../utils/invalid-numbers';
 import { validNumbers } from '../utils/valid-numbers';
 import { wildCasts } from '../utils/wild-casts';
-import { invalidNumbers } from '../utils/invalid-numbers';
-import { TypeType } from '../../schema/type-description';
 
 export class NumberDataGenerator implements DataGenerator<number> {
   canHandle(properties: DataGeneratorProperties): boolean {

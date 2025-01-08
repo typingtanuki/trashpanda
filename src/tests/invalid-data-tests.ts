@@ -1,8 +1,10 @@
-import { Test, TestGeneratorParameters } from '../utils/types';
-import { computeMaxVariations } from '../generators/possible-values';
-import { resolveApiParameters } from '../utils/api';
 import { checkValidation } from './check-validation';
+import { computeMaxVariations } from '../generators/possible-values';
+import { Series } from '../generators/series';
+import { OPTIONAL_BLANK } from '../generators/valid-generator';
+import { resolveApiParameters } from '../utils/api';
 import { TrashPandaConfiguration } from '../utils/configurator';
+import { Test, TestGeneratorParameters } from '../utils/types';
 
 export function addInvalidDataTests(
   index: number,
@@ -53,41 +55,61 @@ export function addInvalidDataTests(
         j,
       );
 
-      if (Object.keys(failurePathApi.resolvedPathParameters).length > 0) {
+      if (
+        failurePathApi !== null &&
+        Object.keys(failurePathApi.resolvedPathParameters).length > 0
+      ) {
         out.push({
           api: failurePathApi,
           name: `${i} Valid token, invalid path parameters`,
           expectSuccess: false,
-          executor: () => {
-            return checkValidation(failurePathApi, false, body, configuration);
+          executor: (token: string) => {
+            return checkValidation(
+              failurePathApi,
+              token,
+              false,
+              body,
+              configuration,
+            );
           },
           errors: [],
         });
       }
-      if (Object.keys(failureQueryApi.resolvedQueryParameters).length > 0) {
+      if (
+        failureQueryApi !== null &&
+        Object.keys(failureQueryApi.resolvedQueryParameters).length > 0
+      ) {
         out.push({
           api: failureQueryApi,
           name: `${i} Valid token, invalid query parameters`,
           expectSuccess: false,
-          executor: () => {
-            return checkValidation(failureQueryApi, false, body, configuration);
+          executor: (token: string) => {
+            return checkValidation(
+              failureQueryApi,
+              token,
+              false,
+              body,
+              configuration,
+            );
           },
           errors: [],
         });
       }
-      if (body.value) {
+      if (body.value && successApi !== null) {
         out.push({
           api: successApi,
           name: `${i} Valid token, missing body`,
           expectSuccess: false,
-          executor: () => {
+          executor: (token: string) => {
             return checkValidation(
               successApi,
+              token,
               false,
               {
-                value: null,
+                value: OPTIONAL_BLANK,
                 reasonOfInterest: 'missing body',
                 pathOfInterest: '.',
+                series: Series.InvalidCornerCase,
               },
               configuration,
             );

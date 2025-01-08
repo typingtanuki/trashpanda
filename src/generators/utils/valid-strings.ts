@@ -1,50 +1,56 @@
+import { filterMinMaxLength } from '../../utils/data-builder';
 import { GeneratorConfiguration } from '../generator-configuration';
 import { TrackingValue } from '../possible-values';
-import { filterMinMaxLength, stringOfLength } from '../../utils/data-builder';
+import { removeInvalidUrlStrings } from './invalid-strings';
+import { allStrings } from './strings/all-strings';
+import { TestSuites } from '../../utils/configurator';
+
+export const BLANK_CHARS_BASIC = [' ', '\t', '\n', '\r'];
+export const BLANK_CHARS_ADVANCED = [
+  '\u00A0',
+  '\u1680',
+  '\u180E',
+  '\u2000',
+  '\u2001',
+  '\u2002',
+  '\u2003',
+  '\u2004',
+  '\u2005',
+  '\u2006',
+  '\u2007',
+  '\u2008',
+  '\u2009',
+  '\u200A',
+  '\u200B',
+  '\u200C',
+  '\u200D',
+  '\u202F',
+  '\u205F',
+  '\u2060',
+  '\u2420',
+  '\u2422',
+  '\u2423',
+  '\u2800',
+  '\u3000',
+  '\u3164',
+  '\uFEFF',
+];
 
 export function validStrings(
   parameterName: string,
   config: GeneratorConfiguration,
-  minLength?: number,
-  maxLength?: number,
+  minLength: number | undefined,
+  maxLength: number | undefined,
+  trimmed: boolean,
+  tests: TestSuites[],
 ): TrackingValue<string>[] {
-  const basicStrings: TrackingValue<string>[] = [
-    { value: 'test', pathOfInterest: parameterName, reasonOfInterest: 'Test' },
-    { value: 'a', pathOfInterest: parameterName, reasonOfInterest: 'Short' },
-    {
-      value: '0',
-      pathOfInterest: parameterName,
-      reasonOfInterest: 'Number as string',
-    },
-    {
-      value: 'あ',
-      pathOfInterest: parameterName,
-      reasonOfInterest: 'Hiragana',
-    },
-    stringOfLength(parameterName, 10),
-  ];
-
-  if (config.dbOversizeTest) {
-    basicStrings.push(
-      stringOfLength(parameterName, 129),
-      stringOfLength(parameterName, 257),
-      stringOfLength(parameterName, 513),
-      stringOfLength(parameterName, 1025),
-    );
-  }
-  if (config.canBeBlank) {
-    basicStrings.push({
-      value: ' ',
-      pathOfInterest: parameterName,
-      reasonOfInterest: 'Blank',
-    });
-  }
-  if (minLength && minLength > 1) {
-    basicStrings.push(stringOfLength(parameterName, minLength));
-  }
-  if (maxLength && maxLength > 1) {
-    basicStrings.push(stringOfLength(parameterName, maxLength));
-  }
-
-  return filterMinMaxLength(basicStrings, minLength, maxLength);
+  return removeInvalidUrlStrings(
+    config.parameterLocation,
+    filterMinMaxLength(
+      allStrings(parameterName, minLength, maxLength, tests),
+      minLength,
+      maxLength,
+      trimmed,
+    ),
+  );
 }

@@ -1,4 +1,5 @@
 import { TrackingValue } from '../generators/possible-values';
+import { Series } from '../generators/series';
 
 export type WildType = number | string | boolean;
 
@@ -20,7 +21,7 @@ export function unfilterMinMax(
     if (minimum !== undefined && value.value >= minimum) {
       continue;
     }
-    if (maximum !== undefined && value.value < maximum) {
+    if (maximum !== undefined && value.value <= maximum) {
       continue;
     }
 
@@ -33,6 +34,7 @@ export function unfilterMinMaxLength(
   values: TrackingValue<WildType>[],
   minimum: number | undefined,
   maximum: number | undefined,
+  trimmed: boolean,
 ): TrackingValue<WildType>[] {
   const out: TrackingValue<WildType>[] = [];
   for (const value of values) {
@@ -45,17 +47,22 @@ export function unfilterMinMaxLength(
       continue;
     }
 
-    if (minimum !== undefined && value.value.length >= minimum) {
+    const length = lengthOfValue(value.value, trimmed);
+
+    if (minimum !== undefined && length >= minimum) {
       continue;
     }
-    if (maximum !== undefined && value.value.length < maximum) {
+    if (maximum !== undefined && length <= maximum) {
       continue;
     }
     if (minimum === undefined && maximum === undefined) {
       continue;
     }
 
-    out.push(value);
+    out.push({
+      ...value,
+      reasonOfInterest: 'Out of length limits: ' + value.reasonOfInterest,
+    });
   }
   return out;
 }
@@ -83,13 +90,16 @@ export function filterMinMaxLength<T extends { length: number }>(
   values: TrackingValue<T>[],
   minimum: number | undefined,
   maximum: number | undefined,
+  trimmed: boolean,
 ): TrackingValue<T>[] {
   const out: TrackingValue<T>[] = [];
   for (const value of values) {
-    if (minimum !== undefined && value.value.length < minimum) {
+    const length = lengthOfValue(value.value, trimmed);
+
+    if (minimum !== undefined && length < minimum) {
       continue;
     }
-    if (maximum !== undefined && value.value.length > maximum) {
+    if (maximum !== undefined && length > maximum) {
       continue;
     }
 
@@ -109,5 +119,16 @@ export function stringOfLength(
     value: `s${length}g`.repeat(length).slice(0, length),
     pathOfInterest: parameterName,
     reasonOfInterest: `length ${length}`,
+    series: Series.Valid,
   };
+}
+
+function lengthOfValue<T extends { length: number }>(
+  value: T | string,
+  trimmed: boolean,
+): number {
+  if (trimmed && typeof value === 'string') {
+    return (value as string).trim().length;
+  }
+  return value.length;
 }

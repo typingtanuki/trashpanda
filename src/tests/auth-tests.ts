@@ -1,9 +1,9 @@
-import { Test, TestGeneratorParameters } from '../utils/types';
+import { checkAuthenticated } from './check-authenticated';
+import { checkValidation } from './check-validation';
 import { computeMaxVariations } from '../generators/possible-values';
 import { resolveApiParameters } from '../utils/api';
 import { TrashPandaConfiguration } from '../utils/configurator';
-import { checkAuthenticated } from './check-authenticated';
-import { checkValidation } from './check-validation';
+import { Test, TestGeneratorParameters } from '../utils/types';
 
 export function addAuthTests(
   index: number,
@@ -26,6 +26,7 @@ export function addAuthTests(
   );
 
   let i = index;
+
   for (const body of validBodies) {
     for (let j = 0; j < maxVariations; j++) {
       i++;
@@ -36,15 +37,21 @@ export function addAuthTests(
         j,
       );
 
+      if (successApi === null) {
+        continue;
+      }
+
+      const succeedWhenNoAuth = successApi.securityHeaders.length === 0;
+
       out.push({
         api: successApi,
         name: `${i} No token`,
         expectSuccess: api.securityHeaders.length === 0,
-        executor: () => {
+        executor: (_token: string) => {
           return checkAuthenticated(
             successApi,
             null,
-            successApi.securityHeaders.length === 0,
+            succeedWhenNoAuth,
             body,
             configuration,
           );
@@ -55,11 +62,41 @@ export function addAuthTests(
         api: successApi,
         name: `${i} Invalid token`,
         expectSuccess: api.securityHeaders.length === 0,
-        executor: () => {
+        executor: (_token: string) => {
           return checkAuthenticated(
             successApi,
             'Not a token',
-            successApi.securityHeaders.length === 0,
+            succeedWhenNoAuth,
+            body,
+            configuration,
+          );
+        },
+        errors: [],
+      });
+      out.push({
+        api: successApi,
+        name: `${i} Truncated Token`,
+        expectSuccess: api.securityHeaders.length === 0,
+        executor: (token: string) => {
+          return checkAuthenticated(
+            successApi,
+            token.slice(0, -1),
+            succeedWhenNoAuth,
+            body,
+            configuration,
+          );
+        },
+        errors: [],
+      });
+      out.push({
+        api: successApi,
+        name: `${i} Expanded Token`,
+        expectSuccess: api.securityHeaders.length === 0,
+        executor: (token: string) => {
+          return checkAuthenticated(
+            successApi,
+            token + 'zz',
+            succeedWhenNoAuth,
             body,
             configuration,
           );
@@ -70,10 +107,10 @@ export function addAuthTests(
         api: successApi,
         name: `${i} Valid token, any data`,
         expectSuccess: true,
-        executor: () => {
+        executor: (token: string) => {
           return checkAuthenticated(
             successApi,
-            configuration.token,
+            token,
             true,
             body,
             configuration,
@@ -85,8 +122,8 @@ export function addAuthTests(
         api: successApi,
         name: `${i} Valid token, valid data`,
         expectSuccess: true,
-        executor: () => {
-          return checkValidation(successApi, true, body, configuration);
+        executor: (token: string) => {
+          return checkValidation(successApi, token, true, body, configuration);
         },
         errors: [],
       });

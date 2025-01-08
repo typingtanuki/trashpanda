@@ -127,7 +127,7 @@ const common = {
     '@typescript-eslint/no-empty-interface': ON,
     '@typescript-eslint/no-floating-promises': ON,
     '@typescript-eslint/prefer-for-of': ON,
-    '@typescript-eslint/no-non-null-assertion': OFF,
+    '@typescript-eslint/no-non-null-assertion': ON,
 
     // https://typescript-eslint.io/rules/#extension-rules
     '@typescript-eslint/no-use-before-define': OFF,
@@ -166,10 +166,38 @@ const common = {
     'unicorn/no-for-loop': OFF,
     'unicorn/new-for-builtins': OFF,
     'unicorn/no-useless-undefined': OFF,
+    'unicorn/expiring-todo-comments': OFF,
+    'sonarjs/no-empty-function': OFF,
+    'sonarjs/no-unused-expressions': OFF,
     'sonarjs/new-cap': OFF,
     'sonarjs/no-clear-text-protocols': OFF,
     'sonarjs/sonar-no-fallthrough': OFF,
     'sonarjs/no-alphabetical-sort': OFF,
+
+
+    'import/no-named-as-default': OFF,
+    'import/no-named-as-default-member': OFF,
+    'import/no-unresolved': OFF,
+    'import/order': [
+      ON,
+      {
+        groups: [
+          'builtin', // Built-in imports (come from NodeJS native) go first
+          'external', // <- External imports
+          'internal', // <- Absolute imports
+          ['sibling', 'parent'], // <- Relative imports, the sibling and parent types they can be mingled together
+          'index', // <- index imports
+          'unknown', // <- unknown
+        ],
+        'newlines-between': 'always',
+        alphabetize: {
+          /* sort in ascending order. Options: ["ignore", "asc", "desc"] */
+          order: 'asc',
+          /* ignore case. Options: [true, false] */
+          caseInsensitive: true,
+        },
+      },
+    ],
 
 
     '@typescript-eslint/unbound-method': ON,
@@ -199,6 +227,7 @@ export default [
       'dist/**/*',
       'coverage/**/*',
       'node_modules/**/*',
+      'prisma/generated/**/*',
       '**/*.spec.ts',
       '**/*.test.ts',
     ],
@@ -215,7 +244,9 @@ export default [
       'node_modules/**/*',
     ],
     rules:{
+      ...common.rules,
       // Overridden for tests
+      'sonarjs/no-hardcoded-passwords': OFF,
       '@typescript-eslint/unbound-method': OFF,
       '@typescript-eslint/no-empty-function': OFF,
       '@typescript-eslint/no-unsafe-argument': OFF,

@@ -1,8 +1,10 @@
+import { Series } from './series';
 import { ParameterDescription } from '../schema/parameter-description';
 
 export interface TrackingValue<T> {
   pathOfInterest: string;
   reasonOfInterest: string;
+  series: Series | string;
   value: T;
 }
 

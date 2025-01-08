@@ -20,7 +20,7 @@ export enum TypeFormat {
 
 export interface TypeDescription {
   type?: TypeType;
-  format?: TypeFormat;
+  format?: TypeFormat | string;
   allOf?: Array<TypeDescription | ReferenceDescription>;
   anyOf?: Array<TypeDescription | ReferenceDescription>;
   oneOf?: Array<TypeDescription | ReferenceDescription>;
@@ -36,7 +36,6 @@ export interface TypeDescription {
   maxLength?: number;
   maxItems?: number;
 
-  additionalProperties?: TypeDescription | ReferenceDescription;
   properties?: Record<string, TypeDescription | ReferenceDescription>;
 
   content?: Record<string, TypeDescription | ReferenceDescription>;

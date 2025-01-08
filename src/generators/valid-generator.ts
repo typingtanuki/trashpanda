@@ -1,28 +1,36 @@
+import {
+  blankIsSpecial,
+  GeneratorConfiguration,
+  ParameterLocation,
+} from './generator-configuration';
+import { PossibleValues, TrackingValue } from './possible-values';
+import { Series } from './series';
 import { CliManager } from '../utils/cli-manager';
+import { AllOfDataGenerator } from './type/all-of-data-generator';
+import { AnyOfDataGenerator } from './type/any-of-data-generator';
 import { ArrayDataGenerator } from './type/array-data-generator';
 import { BooleanDataGenerator } from './type/boolean-data-generator';
 import { EnumDataGenerator } from './type/enum-data-generator';
-import { AllOfDataGenerator } from './type/all-of-data-generator';
-import { AnyOfDataGenerator } from './type/any-of-data-generator';
-import { OneOfDataGenerator } from './type/one-of-data-generator';
-import { StringDataGenerator } from './type/string-data-generator';
-import { StringUuidDataGenerator } from './type/string-uuid-data-generator';
-import { StringEmailDataGenerator } from './type/string-email-data-generator';
-import { StringUrlDataGenerator } from './type/string-url-data-generator';
-import { StringPasswordDataGenerator } from './type/string-password-data-generator';
-import { StringDateTimeDataGenerator } from './type/string-date-time-data-generator';
-import { StringBase64DataGenerator } from './type/string-base64-data-generator';
 import { NumberDataGenerator } from './type/number-data-generator';
-import { GeneratorConfiguration } from './generator-configuration';
-import { PossibleValues, TrackingValue } from './possible-values';
 import { ObjectDataGenerator } from './type/object-data-generator';
-
+import { OneOfDataGenerator } from './type/one-of-data-generator';
+import { StringBase64DataGenerator } from './type/string-base64-data-generator';
+import { StringDataGenerator } from './type/string-data-generator';
+import { StringDateTimeDataGenerator } from './type/string-date-time-data-generator';
+import { StringEmailDataGenerator } from './type/string-email-data-generator';
+import { StringPasswordDataGenerator } from './type/string-password-data-generator';
+import { StringUrlDataGenerator } from './type/string-url-data-generator';
+import { StringUuidDataGenerator } from './type/string-uuid-data-generator';
 import { filterPayloadSize } from './utils/filter-payload-size';
 import { reTrack } from './utils/re-track.ts';
 import { ParameterDescription } from '../schema/parameter-description';
-import { MediaTypeDescription } from '../schema/type-description';
-import { resolveSchema } from '../utils/swagger-utils';
 import { References } from '../schema/references';
+import { MediaTypeDescription } from '../schema/type-description';
+import { TestSuites } from '../utils/configurator';
+import { removeValue } from '../utils/list';
+import { resolveSchema } from '../utils/swagger-utils';
+
+export const OPTIONAL_BLANK = 'OPTIONAL_BLANK';
 
 export const AllGenerators = [
   new ObjectDataGenerator(),
@@ -46,6 +54,7 @@ export function generateValidBodies<T>(
   mediaType: MediaTypeDescription | undefined,
   dbOversizeTest: boolean,
   refs: References,
+  tests: TestSuites[],
 ): TrackingValue<T>[] {
   if (!mediaType) {
     return [];
@@ -68,10 +77,9 @@ export function generateValidBodies<T>(
       required: true,
     },
     {
-      canBeBlank: true,
-      flattensToString: false,
-      dbOversizeTest,
+      parameterLocation: ParameterLocation.Body,
       refs,
+      suites: removeValue(tests, TestSuites.large_payloads),
     },
   );
   return filterPayloadSize(values.values);
@@ -81,9 +89,21 @@ export function makeValid<T>(
   parameter: ParameterDescription,
   config: GeneratorConfiguration,
 ): PossibleValues<T> {
+  const values: TrackingValue<T>[] = makeValidValues(parameter, config, 0);
+  if (
+    parameter.required === false &&
+    !blankIsSpecial(config.parameterLocation)
+  ) {
+    values.push({
+      value: OPTIONAL_BLANK as T,
+      pathOfInterest: parameter.name,
+      reasonOfInterest: 'required=false',
+      series: Series.ValidCornerCase,
+    });
+  }
   return {
     parameter,
-    values: makeValidValues(parameter, config, 0),
+    values: values,
   };
 }
 
@@ -95,7 +115,15 @@ export function makeValidValues<T>(
   let matchingValues: TrackingValue<T>[] = [];
   let matched = false;
   for (const generator of AllGenerators) {
-    if (generator.canHandle({ parameter, config, depth, refs: config.refs })) {
+    if (
+      generator.canHandle({
+        parameter,
+        config,
+        depth,
+        refs: config.refs,
+        suites: config.suites,
+      })
+    ) {
       matched = true;
       matchingValues = reTrack<T>(
         generator.makeValid({
@@ -103,6 +131,7 @@ export function makeValidValues<T>(
           config,
           depth,
           refs: config.refs,
+          suites: config.suites,
         }),
       );
       break;

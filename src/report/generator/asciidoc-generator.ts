@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+
 import { AbstractGenerator, HTMLColor, TableCell } from './abstract-generator';
 import { ensureFolderForFile } from '../../utils/fs';
 

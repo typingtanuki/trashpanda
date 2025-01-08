@@ -1,19 +1,24 @@
-import { CliManager } from '../utils/cli-manager';
-import { AllGenerators } from './valid-generator';
-import { GeneratorConfiguration } from './generator-configuration';
+import {
+  GeneratorConfiguration,
+  ParameterLocation,
+} from './generator-configuration';
 import { PossibleValues, TrackingValue } from './possible-values';
-
+import { AllGenerators } from './valid-generator';
+import { CliManager } from '../utils/cli-manager';
 import { filterPayloadSize } from './utils/filter-payload-size';
 import { reTrack } from './utils/re-track.ts';
 import { ParameterDescription } from '../schema/parameter-description';
-import { MediaTypeDescription } from '../schema/type-description';
 import { References } from '../schema/references';
+import { MediaTypeDescription } from '../schema/type-description';
+import { TestSuites } from '../utils/configurator';
+import { removeValue } from '../utils/list';
 import { resolveSchema } from '../utils/swagger-utils';
 
 export function generateInvalidBodies<T>(
   mediaType: MediaTypeDescription | undefined,
   dbOversizeTest: boolean,
   refs: References,
+  tests: TestSuites[],
 ): TrackingValue<T>[] {
   if (!mediaType) {
     return [];
@@ -36,10 +41,9 @@ export function generateInvalidBodies<T>(
       required: true,
     },
     {
-      flattensToString: false,
-      canBeBlank: true,
-      dbOversizeTest,
+      parameterLocation: ParameterLocation.Body,
       refs,
+      suites: removeValue(tests, TestSuites.large_payloads),
     },
   );
   return filterPayloadSize(values.values);
@@ -64,7 +68,15 @@ export function makeInvalidValues<T>(
   let matched = false;
 
   for (const generator of AllGenerators) {
-    if (generator.canHandle({ parameter, config, depth, refs: config.refs })) {
+    if (
+      generator.canHandle({
+        parameter,
+        config,
+        depth,
+        refs: config.refs,
+        suites: config.suites,
+      })
+    ) {
       matched = true;
       matchingValues = reTrack<T>(
         generator.makeInvalid({
@@ -72,6 +84,7 @@ export function makeInvalidValues<T>(
           config,
           depth,
           refs: config.refs,
+          suites: config.suites,
         }),
       );
       break;

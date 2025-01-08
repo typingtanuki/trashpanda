@@ -1,5 +1,5 @@
-import { TrackingValue } from '../possible-values';
 import { WildType } from '../../utils/data-builder';
+import { TrackingValue } from '../possible-values';
 
 export function wildCasts<T>(
   value: TrackingValue<WildType>[],

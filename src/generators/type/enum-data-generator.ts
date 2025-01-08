@@ -1,5 +1,6 @@
 import { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { TrackingValue } from '../possible-values';
+import { Series } from '../series';
 import { invalidStrings } from '../utils/invalid-strings';
 
 export class EnumDataGenerator<V> implements DataGenerator<V> {
@@ -15,6 +16,7 @@ export class EnumDataGenerator<V> implements DataGenerator<V> {
         value: value,
         reasonOfInterest: '',
         pathOfInterest: properties.parameter.name,
+        series: Series.Valid,
       });
     }
     return out;
@@ -24,18 +26,56 @@ export class EnumDataGenerator<V> implements DataGenerator<V> {
     const parameterName = properties.parameter.name;
 
     const base: TrackingValue<unknown>[] = [
-      { value: 12, pathOfInterest: parameterName, reasonOfInterest: '' },
-      { value: 2, pathOfInterest: parameterName, reasonOfInterest: '' },
-      { value: 'TEST', pathOfInterest: parameterName, reasonOfInterest: '' },
+      {
+        value: 12,
+        pathOfInterest: parameterName,
+        reasonOfInterest: 'Number in enum',
+        series: Series.NotAChoice,
+      },
+      {
+        value: 2,
+        pathOfInterest: parameterName,
+        reasonOfInterest: 'Number in enum',
+        series: Series.NotAChoice,
+      },
+      {
+        value: 'TEST',
+        pathOfInterest: parameterName,
+        reasonOfInterest: 'Wrong string in enum',
+        series: Series.NotAChoice,
+      },
       {
         value: 'NOT_AN_ENUM',
         pathOfInterest: parameterName,
-        reasonOfInterest: '',
+        reasonOfInterest: 'Wrong string in enum',
+        series: Series.NotAChoice,
       },
-      { value: true, pathOfInterest: parameterName, reasonOfInterest: '' },
-      { value: false, pathOfInterest: parameterName, reasonOfInterest: '' },
-      { value: -12, pathOfInterest: parameterName, reasonOfInterest: '' },
-      ...invalidStrings(parameterName, properties.config),
+      {
+        value: true,
+        pathOfInterest: parameterName,
+        reasonOfInterest: 'Boolean in enum',
+        series: Series.NotAChoice,
+      },
+      {
+        value: false,
+        pathOfInterest: parameterName,
+        reasonOfInterest: 'Boolean in enum',
+        series: Series.NotAChoice,
+      },
+      {
+        value: -12,
+        pathOfInterest: parameterName,
+        reasonOfInterest: 'Number in enum',
+        series: Series.NotAChoice,
+      },
+      ...invalidStrings(
+        parameterName,
+        properties.config,
+        undefined,
+        undefined,
+        false,
+        properties.suites,
+      ),
     ];
     const enumValues = new Set(
       (properties.parameter.schema?.enum ?? []).map(String),

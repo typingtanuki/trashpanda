@@ -14,3 +14,13 @@ export function shuffle<T>(list: T[]): void {
     list[i] = b;
   }
 }
+
+export function removeValue<T>(list: T[], value: T): T[] {
+  const out: T[] = [];
+  for (const v of list) {
+    if (v !== value) {
+      out.push(v);
+    }
+  }
+  return out;
+}

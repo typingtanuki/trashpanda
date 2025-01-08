@@ -1,24 +1,27 @@
-import { Api } from '../utils/api';
-import { ApiResponseDetails } from '../utils/types';
-import { rest, RestResponse } from '../utils/rest';
 import { match, P } from 'ts-pattern';
+
+import { TrackingValue } from '../generators/possible-values';
+import { Api } from '../utils/api';
+import { TrashPandaConfiguration } from '../utils/configurator';
+import { rest, RestResponse } from '../utils/rest';
+import { safeStringify } from '../utils/safe-stringify';
 import {
   checkMissingStatus,
   isServerFailure,
   isSuccess,
 } from '../utils/status-utils';
-import { TrashPandaConfiguration } from '../utils/configurator';
-import { TrackingValue } from '../generators/possible-values';
+import { ApiResponseDetails } from '../utils/types';
 
 export async function checkValidation(
   api: Api,
+  token: string,
   expectSuccess: boolean,
   body: TrackingValue<unknown>,
   configuration: TrashPandaConfiguration,
 ): Promise<ApiResponseDetails> {
   const response: RestResponse = await rest(
     configuration.api,
-    configuration.token,
+    token,
     api,
     body,
   );
@@ -90,7 +93,7 @@ export async function checkValidation(
         if (api.rootPath === configuration.loginEndpoint) {
           return null;
         }
-        return `Unexpected 401 for ${JSON.stringify(value)}`;
+        return `Unexpected 401 for ${safeStringify(value)}`;
       },
     )
     .with(
@@ -103,7 +106,7 @@ export async function checkValidation(
       },
     )
     .otherwise((value) => {
-      return `OK? ${response.status} ${response.responseText} for ${JSON.stringify(value)}`;
+      return `OK? ${response.status} ${response.responseText} for ${safeStringify(value)}`;
     });
 
   if (
@@ -111,7 +114,7 @@ export async function checkValidation(
     checkMissingStatus(
       api.possibleStatuses,
       response.status,
-      configuration.extra,
+      configuration.suites,
     )
   ) {
     // We succeeded, but the status is undocumented
@@ -119,12 +122,9 @@ export async function checkValidation(
   }
 
   return {
+    ...response,
     cause,
     body,
-    headers: response.headers,
-    responseText: response.responseText,
-    status: response.status,
-    statusText: response.statusText,
     url: configuration.api + api.path,
   };
 }

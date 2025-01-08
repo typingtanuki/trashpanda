@@ -1,8 +1,9 @@
-import { Test, TestGeneratorParameters } from '../utils/types';
-import { computeMaxVariations } from '../generators/possible-values';
-import { resolveApiParameters } from '../utils/api';
 import { checkValidation } from './check-validation';
+import { computeMaxVariations } from '../generators/possible-values';
+import { OPTIONAL_BLANK } from '../generators/valid-generator';
+import { resolveApiParameters } from '../utils/api';
 import { TrashPandaConfiguration } from '../utils/configurator';
+import { Test, TestGeneratorParameters } from '../utils/types';
 
 export function addInvalidBodiesTests(
   index: number,
@@ -26,7 +27,7 @@ export function addInvalidBodiesTests(
 
   let i = index;
   for (const body of invalidBodies) {
-    if (body.value === null) {
+    if (body.value === OPTIONAL_BLANK) {
       continue;
     }
 
@@ -38,12 +39,16 @@ export function addInvalidBodiesTests(
         validPathParameterVariations,
         j,
       );
+      if (successApi === null) {
+        continue;
+      }
+
       out.push({
         api: successApi,
         name: `${i} Valid token access, invalid body`,
         expectSuccess: false,
-        executor: () => {
-          return checkValidation(successApi, false, body, configuration);
+        executor: (token: string) => {
+          return checkValidation(successApi, token, false, body, configuration);
         },
         errors: [],
       });

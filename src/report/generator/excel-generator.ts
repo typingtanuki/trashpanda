@@ -1,6 +1,8 @@
-import { AbstractGenerator, HTMLColor, TableCell } from './abstract-generator';
-import { Row, Workbook, Worksheet } from 'exceljs';
 import path from 'node:path';
+
+import { Row, Workbook, Worksheet } from 'exceljs';
+
+import { AbstractGenerator, HTMLColor, TableCell } from './abstract-generator';
 import { ensureFolderForFile } from '../../utils/fs';
 
 export class ExcelGenerator extends AbstractGenerator {
