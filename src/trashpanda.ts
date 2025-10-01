@@ -4,6 +4,7 @@ import { ApiManager } from './api-manager';
 import { Reporter } from './report/reporter';
 import { BarType, CliManager } from './utils/cli-manager';
 import { interactiveConfiguration } from './utils/configurator';
+import { shuffle } from './utils/list';
 import { runTestsForApi } from './utils/test-runner';
 
 const logo: string = `
@@ -45,7 +46,9 @@ async function trash(args: string[]): Promise<void> {
   const failBar = CliManager.makeBar(0, 'Failures', BarType.COUNT);
 
   try {
-    for (const api of apis.apis) {
+    const apiList = [...apis.apis];
+    shuffle(apiList);
+    for (const api of apiList) {
       apiBar?.increment();
       testBar?.ping();
       failBar?.ping();

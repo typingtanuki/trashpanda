@@ -7,6 +7,7 @@ export enum TypeType {
   Number = 'number',
   String = 'string',
   Integer = 'integer',
+  Unknown = 'unknown',
 }
 
 export enum TypeFormat {
@@ -36,6 +37,8 @@ export interface TypeDescription {
   maxLength?: number;
   maxItems?: number;
 
+  additionalProperties?: TypeDescription | ReferenceDescription;
+  propertyNames?: TypeDescription | ReferenceDescription;
   properties?: Record<string, TypeDescription | ReferenceDescription>;
 
   content?: Record<string, TypeDescription | ReferenceDescription>;

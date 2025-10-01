@@ -33,33 +33,6 @@ export class StringDataGenerator implements DataGenerator<string> {
       );
     }
 
-    if (
-      properties.parameter.name.toLowerCase().startsWith('id') ||
-      properties.parameter.name.toLowerCase().endsWith('id')
-    ) {
-      return [
-        {
-          value: randomUUID(),
-          reasonOfInterest: '',
-          pathOfInterest: properties.parameter.name,
-          series: Series.Valid,
-        },
-        {
-          value: 'test-id',
-          reasonOfInterest: '',
-          pathOfInterest: properties.parameter.name,
-          series: Series.Valid,
-        },
-        ...validStrings(
-          properties.parameter.name,
-          properties.config,
-          minLength,
-          maxLength,
-          trimmed,
-          properties.suites,
-        ),
-      ];
-    }
     return validStrings(
       properties.parameter.name,
       properties.config,

@@ -1,37 +1,41 @@
 import SwaggerParser from '@apidevtools/swagger-parser';
-import { OpenAPI, OpenAPIV3 } from 'openapi-types';
+import {OpenAPI, OpenAPIV3} from 'openapi-types';
 
-import { ParameterLocation } from './generators/generator-configuration';
+import {ParameterLocation} from './generators/generator-configuration';
 import {
-  generateInvalidBodies,
-  makeInvalid,
+    generateInvalidBodies,
+    makeInvalid,
 } from './generators/invalid-generator';
-import { Series } from './generators/series';
-import { generateValidBodies, makeValid } from './generators/valid-generator';
-import { ParameterDescription } from './schema/parameter-description';
-import { ReferenceDescription } from './schema/reference-description';
-import { References } from './schema/references';
+import {Series} from './generators/series';
 import {
-  MediaTypeDescription,
-  TypeDescription,
+    generateValidBodies,
+    limitVariations,
+    makeValid,
+} from './generators/valid-generator';
+import {ParameterDescription} from './schema/parameter-description';
+import {ReferenceDescription} from './schema/reference-description';
+import {References} from './schema/references';
+import {
+    MediaTypeDescription,
+    TypeDescription,
 } from './schema/type-description';
-import { addAuthTests } from './tests/auth-tests';
-import { addInvalidBodiesTests } from './tests/invalid-body-tests';
-import { addInvalidDataTests } from './tests/invalid-data-tests';
-import { addValidDataTests } from './tests/valid-data-tests';
-import { Api } from './utils/api';
-import { BarType, CliManager } from './utils/cli-manager';
-import { TestSuites, TrashPandaConfiguration } from './utils/configurator';
-import { removeValue } from './utils/list';
-import { handleCode } from './utils/status-utils';
-import { resolveSchema } from './utils/swagger-utils';
+import {addAuthTests} from './tests/auth-tests';
+import {addInvalidBodiesTests} from './tests/invalid-body-tests';
+import {addInvalidDataTests} from './tests/invalid-data-tests';
+import {addValidDataTests} from './tests/valid-data-tests';
+import {Api} from './utils/api';
+import {BarType, CliManager} from './utils/cli-manager';
+import {TestSuites, TrashPandaConfiguration} from './utils/configurator';
+import {removeValue} from './utils/list';
+import {handleCode} from './utils/status-utils';
+import {resolveSchema} from './utils/swagger-utils';
 import {
-  ApiInfo,
-  SecuredPath,
-  Test,
-  TestGeneratorParameters,
-  TestsForApi,
-  TestsForMethod,
+    ApiInfo,
+    SecuredPath,
+    Test,
+    TestGeneratorParameters,
+    TestsForApi,
+    TestsForMethod,
 } from './utils/types';
 
 import PathsObject = OpenAPIV3.PathsObject;
@@ -39,319 +43,332 @@ import HttpMethods = OpenAPIV3.HttpMethods;
 import PathItemObject = OpenAPIV3.PathItemObject;
 import ParameterObject = OpenAPIV3.ParameterObject;
 import OperationObject = OpenAPIV3.OperationObject;
+import {safeStringify} from "./utils/safe-stringify";
+
+interface ExtendedAPI extends OpenAPIV3.OperationObject {
+    'x-duration'?: number;
+}
 
 export class ApiManager {
-  constructor(private readonly configuration: TrashPandaConfiguration) {}
-
-  async scanApis(args: string[]): Promise<ApiInfo> {
-    const document: OpenAPI.Document = await SwaggerParser.parse(
-      this.configuration.swagger,
-    );
-    const refs: References = new References(
-      await SwaggerParser.resolve(document),
-    );
-    const paths: PathsObject<string, any> = document.paths as any;
-
-    const apis = this.extractApis(paths, refs, args);
-    apis.sort((a: Api, b: Api) => -a.path.localeCompare(b.path));
-
-    CliManager.log(`Found ${apis.length} APIs...`);
-    return { apis, refs, paths };
-  }
-
-  prepare(apiInfo: ApiInfo): TestsForApi {
-    const apis = apiInfo.apis;
-    const refs = apiInfo.refs;
-    const paths = apiInfo.paths;
-
-    const out: TestsForApi = {};
-    const bar = CliManager.makeBar(
-      apis.length,
-      'Generating tests',
-      BarType.COUNT,
-    );
-
-    try {
-      for (const api of apis) {
-        bar?.increment();
-
-        const sub: TestsForMethod = out[api.rootPath] ?? {};
-        out[api.rootPath] = sub;
-        for (const test of this.makeTests(api, paths, refs)) {
-          const tests = sub[test.api.method] ?? [];
-          sub[test.api.method] = tests;
-          tests.push(test);
-        }
-      }
-    } finally {
-      bar?.stop();
+    constructor(private readonly configuration: TrashPandaConfiguration) {
     }
 
-    return out;
-  }
-
-  makeTests(
-    api: Api,
-    paths: PathsObject<string, any>,
-    refs: References,
-  ): Test[] {
-    const out: Test[] = [];
-
-    const validBodies = generateValidBodies(
-      api.body,
-      false,
-      refs,
-      this.configuration.suites ?? [],
-    );
-    if (validBodies.length === 0) {
-      validBodies.push({
-        value: null,
-        reasonOfInterest: 'no body',
-        pathOfInterest: '.',
-        series: Series.ValidCornerCase,
-      });
-    }
-
-    const validLargeBodies = generateValidBodies(
-      api.body,
-      true,
-      refs,
-      this.configuration.suites ?? [],
-    );
-
-    const invalidBodies = generateInvalidBodies(
-      api.body,
-      false,
-      refs,
-      this.configuration.suites ?? [],
-    );
-
-    const path: PathItemObject<any> = paths[api.path];
-    const pathEntry: PathItemObject<any> & SecuredPath = path[api.method];
-    if (!pathEntry) {
-      throw new Error(`Missing API for ${api.method} ${api.path}`);
-    }
-
-    const queryParameters: ParameterDescription[] = this.extractParameter(
-      'query',
-      pathEntry,
-      refs,
-    );
-    const pathParameters: ParameterDescription[] = this.extractParameter(
-      'path',
-      pathEntry,
-      refs,
-    );
-
-    const validQueryParameterVariations = queryParameters.map((param) => {
-      return makeValid(param, {
-        parameterLocation: ParameterLocation.Query,
-        refs,
-        suites: removeValue(
-          this.configuration.suites ?? [],
-          TestSuites.large_payloads,
-        ),
-      });
-    });
-    const invalidQueryParameterVariations = queryParameters.map((param) => {
-      return makeInvalid(param, {
-        parameterLocation: ParameterLocation.Query,
-        refs,
-        suites: removeValue(
-          this.configuration.suites ?? [],
-          TestSuites.large_payloads,
-        ),
-      });
-    });
-
-    const validPathParameterVariations = pathParameters.map((param) => {
-      return makeValid(param, {
-        parameterLocation: ParameterLocation.Path,
-        refs,
-        suites: removeValue(
-          this.configuration.suites ?? [],
-          TestSuites.large_payloads,
-        ),
-      });
-    });
-    const invalidPathParameterVariations = pathParameters.map((param) => {
-      return makeInvalid(param, {
-        parameterLocation: ParameterLocation.Path,
-        refs,
-        suites: removeValue(
-          this.configuration.suites ?? [],
-          TestSuites.large_payloads,
-        ),
-      });
-    });
-
-    const testParameters: TestGeneratorParameters = {
-      api,
-      validBodies,
-      validLargeBodies,
-      invalidBodies,
-      validQueryParameterVariations,
-      invalidQueryParameterVariations,
-      validPathParameterVariations,
-      invalidPathParameterVariations,
-    };
-
-    let index = 0;
-
-    if (this.configuration.hasAuth) {
-      index = addAuthTests(index, out, testParameters, this.configuration);
-    }
-    index = addValidDataTests(index, out, testParameters, this.configuration);
-    index = addInvalidDataTests(index, out, testParameters, this.configuration);
-    addInvalidBodiesTests(index, out, testParameters, this.configuration);
-
-    if (out.length === 0) {
-      CliManager.warn(
-        `Generated ${out.length} tests for ${api.method} ${api.path}`,
-      );
-    }
-    return out;
-  }
-
-  private checkSkipApi(skips: string[], name: string): boolean {
-    for (const skip of skips) {
-      if (skip.trim().length === 0) {
-        continue;
-      }
-
-      if (name.includes(skip)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  private checkIncludeApi(includes: string[], name: string): boolean {
-    if (includes.length === 0) {
-      return true;
-    }
-    for (const match of includes) {
-      if (name.includes(match)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private apiMatch(name: string, args: string[]): boolean {
-    if (args.length > 0) {
-      for (const arg of args) {
-        if (name.includes(arg)) {
-          return true;
-        }
-      }
-    }
-
-    if (!this.checkSkipApi(this.configuration.skip ?? [], name)) {
-      return false;
-    }
-
-    return this.checkIncludeApi(this.configuration.match ?? [], name);
-  }
-
-  private extractApis(
-    paths: PathsObject<string, any>,
-    refs: References,
-    args: string[],
-  ): Api[] {
-    const apiNames: string[] = Object.keys(paths);
-    apiNames.sort();
-
-    const apis: Api[] = [];
-    for (const name of apiNames) {
-      const item: PathItemObject<object> = paths[name];
-
-      if (!this.apiMatch(name, args)) {
-        continue;
-      }
-
-      for (const method of Object.values(HttpMethods)) {
-        const pathEntry: OperationObject<object> | undefined = item[method];
-        if (pathEntry) {
-          const body = prepareBody(
-            pathEntry.requestBody as OpenAPIV3.RequestBodyObject,
-            refs,
-          );
-
-          const headers = (pathEntry.security ?? []).map((s) =>
-            Object.keys(s)[0].replaceAll('access-token', 'Authorization'),
-          );
-
-          const possibleStatuses: number[] = [];
-          const codes = Object.keys(pathEntry.responses);
-          for (const code of codes) {
-            possibleStatuses.push(handleCode(code, method));
-          }
-
-          apis.push({
-            possibleStatuses,
-            path: name,
-            rootPath: name,
-            method,
-            body: body,
-            securityHeaders: headers,
-            resolvedQueryParameters: {},
-            resolvedPathParameters: {},
-          });
-        }
-      }
-    }
-    return apis;
-  }
-
-  private extractParameter(
-    type: string,
-    pathEntry: PathItemObject<any>,
-    refs: References,
-  ): ParameterDescription[] {
-    const out: ParameterDescription[] = [];
-    const parameters: ParameterObject[] = [
-      ...(pathEntry.parameters as ParameterObject[]),
-    ];
-    for (const parameter of parameters) {
-      if (parameter.in === type) {
-        const value = resolveSchema(
-          parameter.schema as ReferenceDescription,
-          refs,
+    async scanApis(args: string[]): Promise<ApiInfo> {
+        const document: OpenAPI.Document = await SwaggerParser.parse(
+            this.configuration.swagger,
         );
-        if (value) {
-          out.push({
-            in: parameter.in,
-            name: parameter.name,
-            required: parameter.required,
-            schema: value,
-          });
-        }
-      }
+        const refs: References = new References(
+            await SwaggerParser.resolve(document),
+        );
+        const paths: PathsObject<string, any> = document.paths as any;
+
+        const apis = this.extractApis(paths, refs, args);
+        apis.sort((a: Api, b: Api) => -a.path.localeCompare(b.path));
+
+        CliManager.log(`Found ${apis.length} APIs...`);
+        return {apis, refs, paths};
     }
-    return out;
-  }
+
+    prepare(apiInfo: ApiInfo): TestsForApi {
+        const apis = apiInfo.apis;
+        const refs = apiInfo.refs;
+        const paths = apiInfo.paths;
+
+        const out: TestsForApi = {};
+        const bar = CliManager.makeBar(
+            apis.length,
+            'Generating tests',
+            BarType.COUNT,
+        );
+
+        try {
+            for (const api of apis) {
+                bar?.increment();
+
+                const sub: TestsForMethod = out[api.rootPath] ?? {};
+                out[api.rootPath] = sub;
+                for (const test of this.makeTests(api, paths, refs)) {
+                    const tests = sub[test.api.method] ?? [];
+                    tests.push(test);
+                    sub[test.api.method] = limitVariations(tests);
+                }
+            }
+        } finally {
+            bar?.stop();
+        }
+
+        return out;
+    }
+
+    makeTests(
+        api: Api,
+        paths: PathsObject<string, any>,
+        refs: References,
+    ): Test[] {
+        const out: Test[] = [];
+
+        const validBodies = generateValidBodies(
+            api.body,
+            false,
+            refs,
+            this.configuration.suites ?? [],
+        );
+        if (validBodies.length === 0) {
+            validBodies.push({
+                value: null,
+                reasonOfInterest: 'no body',
+                pathOfInterest: '.',
+                series: Series.ValidCornerCase,
+            });
+        }
+
+        const validLargeBodies = generateValidBodies(
+            api.body,
+            true,
+            refs,
+            this.configuration.suites ?? [],
+        );
+
+        const invalidBodies = generateInvalidBodies(
+            api.body,
+            false,
+            refs,
+            this.configuration.suites ?? [],
+        );
+
+        const path: PathItemObject<any> = paths[api.path];
+        const pathEntry: PathItemObject<any> & SecuredPath = path[api.method];
+        if (!pathEntry) {
+            throw new Error(`Missing API for ${api.method} ${api.path}`);
+        }
+
+        const queryParameters: ParameterDescription[] = this.extractParameter(
+            'query',
+            pathEntry,
+            refs,
+        );
+        const pathParameters: ParameterDescription[] = this.extractParameter(
+            'path',
+            pathEntry,
+            refs,
+        );
+
+        const validQueryParameterVariations = queryParameters.map((param) => {
+            return makeValid(param, {
+                parameterLocation: ParameterLocation.Query,
+                refs,
+                suites: removeValue(
+                    this.configuration.suites ?? [],
+                    TestSuites.large_payloads,
+                ),
+            });
+        });
+        const invalidQueryParameterVariations = queryParameters.map((param) => {
+            return makeInvalid(param, {
+                parameterLocation: ParameterLocation.Query,
+                refs,
+                suites: removeValue(
+                    this.configuration.suites ?? [],
+                    TestSuites.large_payloads,
+                ),
+            });
+        });
+
+        const validPathParameterVariations = pathParameters.map((param) => {
+            return makeValid(param, {
+                parameterLocation: ParameterLocation.Path,
+                refs,
+                suites: removeValue(
+                    this.configuration.suites ?? [],
+                    TestSuites.large_payloads,
+                ),
+            });
+        });
+        const invalidPathParameterVariations = pathParameters.map((param) => {
+            return makeInvalid(param, {
+                parameterLocation: ParameterLocation.Path,
+                refs,
+                suites: removeValue(
+                    this.configuration.suites ?? [],
+                    TestSuites.large_payloads,
+                ),
+            });
+        });
+
+        const testParameters: TestGeneratorParameters = {
+            api,
+            validBodies,
+            validLargeBodies,
+            invalidBodies,
+            validQueryParameterVariations,
+            invalidQueryParameterVariations,
+            validPathParameterVariations,
+            invalidPathParameterVariations,
+        };
+
+        let index = 0;
+
+        if (this.configuration.hasAuth) {
+            index = addAuthTests(index, out, testParameters, this.configuration);
+        }
+        index = addValidDataTests(index, out, testParameters, this.configuration);
+        index = addInvalidDataTests(index, out, testParameters, this.configuration);
+        addInvalidBodiesTests(index, out, testParameters, this.configuration);
+
+        if (out.length === 0) {
+            CliManager.warn(
+                `Generated ${out.length} tests for ${api.method} ${api.path}`,
+            );
+        }
+        return out;
+    }
+
+    private checkSkipApi(skips: string[], name: string): boolean {
+        for (const skip of skips) {
+            if (skip.trim().length === 0) {
+                continue;
+            }
+
+            if (name.includes(skip)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private checkIncludeApi(includes: string[], name: string): boolean {
+        if (includes.length === 0) {
+            return true;
+        }
+        for (const match of includes) {
+            if (name.includes(match)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private apiMatch(name: string, args: string[]): boolean {
+        if (args.length > 0) {
+            for (const arg of args) {
+                if (name.includes(arg)) {
+                    return true;
+                }
+            }
+        }
+
+        if (!this.checkSkipApi(this.configuration.skip ?? [], name)) {
+            return false;
+        }
+
+        return this.checkIncludeApi(this.configuration.match ?? [], name);
+    }
+
+    private extractApis(
+        paths: PathsObject<string, any>,
+        refs: References,
+        args: string[],
+    ): Api[] {
+        const apiNames: string[] = Object.keys(paths);
+        apiNames.sort();
+
+        const apis: Api[] = [];
+        for (const name of apiNames) {
+            const item: PathItemObject<object> = paths[name];
+
+            if (!this.apiMatch(name, args)) {
+                continue;
+            }
+
+            for (const method of Object.values(HttpMethods)) {
+                const pathEntry: OperationObject<object> | undefined = item[method];
+                if (pathEntry) {
+                    const body = prepareBody(
+                        pathEntry.requestBody as OpenAPIV3.RequestBodyObject,
+                        refs,
+                    );
+
+                    const headers = (pathEntry.security ?? []).map((s) =>
+                        Object.keys(s)[0].replaceAll('access-token', 'Authorization'),
+                    );
+
+                    const possibleStatuses: number[] = [];
+                    const codes = Object.keys(pathEntry.responses);
+                    for (const code of codes) {
+                        possibleStatuses.push(handleCode(code, method));
+                    }
+
+                    const entry = pathEntry as ExtendedAPI;
+                    let duration = 300;
+                    if (entry['x-duration']) {
+                        duration = entry['x-duration'];
+                    }
+
+                    apis.push({
+                        possibleStatuses,
+                        path: name,
+                        rootPath: name,
+                        method,
+                        body: body,
+                        duration,
+                        securityHeaders: headers,
+                        resolvedQueryParameters: {},
+                        resolvedPathParameters: {},
+                    });
+                }
+            }
+        }
+        return apis;
+    }
+
+    private extractParameter(
+        type: string,
+        pathEntry: PathItemObject<any>,
+        refs: References,
+    ): ParameterDescription[] {
+        const out: ParameterDescription[] = [];
+        const parameters: ParameterObject[] = [
+            ...(pathEntry.parameters as ParameterObject[]),
+        ];
+        for (const parameter of parameters) {
+            if (parameter.in === type) {
+                const value = resolveSchema(
+                    parameter.schema as ReferenceDescription,
+                    refs,
+                );
+                if (value) {
+                    out.push({
+                        in: parameter.in,
+                        name: parameter.name,
+                        required: parameter.required,
+                        schema: value,
+                    });
+                }
+            }
+        }
+        return out;
+    }
 }
 
 function prepareBody(
-  request: OpenAPIV3.RequestBodyObject | undefined,
-  refs: References,
+    request: OpenAPIV3.RequestBodyObject | undefined,
+    refs: References,
 ): MediaTypeDescription {
-  const bodyContent: Record<string, TypeDescription | undefined> = {};
-  const body: MediaTypeDescription = {
-    content: bodyContent,
-  };
+    const bodyContent: Record<string, TypeDescription | undefined> = {};
+    const body: MediaTypeDescription = {
+        content: bodyContent,
+    };
 
-  const content = request?.content;
+    const content = request?.content;
 
-  if (content) {
-    for (const [media, type] of Object.entries(content)) {
-      bodyContent[media] = resolveSchema(
-        type.schema as ReferenceDescription,
-        refs,
-      );
+    if (content) {
+        for (const [media, type] of Object.entries(content)) {
+            bodyContent[media] = resolveSchema(
+                type.schema as ReferenceDescription,
+                refs,
+            );
+        }
     }
-  }
 
-  return body;
+    return body;
 }
