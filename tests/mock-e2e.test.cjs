@@ -106,7 +106,11 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     const errors = fs.readFileSync('trashpanda-errors.txt', 'utf8');
     assert.match(errors, /Server crash/);
     assert.match(errors, /Status 202 is not in API definition/);
-    assert.ok(fs.readFileSync('trashpanda-rest.txt', 'utf8').includes('/health'));
+    assert.match(errors, /cURL:/);
+    assert.doesNotMatch(errors, /mock-password|mock-token/);
+    const report = fs.readFileSync('trashpanda-rest.txt', 'utf8');
+    assert.match(report, /GET .*\/health/);
+    assert.match(report, /HEADERS:[\s\S]*BODY:[\s\S]*RESPONSE:/);
 
     const authConfiguration = {
       ...configuration,
