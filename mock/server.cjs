@@ -42,6 +42,13 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/enum' && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      const valid = value === 'red' || value === 'blue';
+      send(valid ? 201 : 400, { accepted: valid });
+      return;
+    }
+
     if (url.pathname.startsWith('/formats/') && request.method === 'POST') {
       const value = JSON.parse(rawBody);
       const format = url.pathname.split('/').pop();

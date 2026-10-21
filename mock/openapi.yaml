@@ -44,6 +44,20 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /enum:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              enum: [red, blue]
+      responses:
+        '201':
+          description: Enumerated value accepted
+        '400':
+          description: Value is not in the enum
   /formats/base64:
     post:
       requestBody:

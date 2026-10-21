@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -286,6 +286,25 @@ test('generated tests pass valid cases and detect a deliberate server error', as
         configuration,
       ), 0, `${format} value passed the mock contract`);
     }
+
+    const enumApi = compositionInfo.apis.find((api) => api.path === '/enum');
+    const enumTests = compositionManager.prepare({ ...compositionInfo, apis: [enumApi] });
+    const enumValidTests = enumTests['/enum'].post.filter((generatedTest) => generatedTest.expectSuccess);
+    const enumInvalidTests = enumTests['/enum'].post
+      .filter((generatedTest) => generatedTest.name.includes('invalid body'))
+      .slice(0, 3);
+    assert.ok(enumValidTests.length >= 2);
+    assert.equal(enumInvalidTests.length, 3);
+    const enumFailures = await runTestsForApi(
+      null,
+      null,
+      null,
+      { ...enumTests, '/enum': { post: [...enumValidTests, ...enumInvalidTests] } },
+      ['post'],
+      '/enum',
+      configuration,
+    );
+    assert.equal(enumFailures, 0);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);
