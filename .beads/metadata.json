@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "trashpanda",
+  "project_id": "8dcd8fc4-ab80-445d-bcdc-b18b4c4cc699"
+}
