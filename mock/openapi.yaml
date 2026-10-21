@@ -44,6 +44,90 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /formats/base64:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              format: base64
+      responses:
+        '201':
+          description: Base64 string accepted
+        '400':
+          description: Invalid base64 value
+  /formats/date-time:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              format: date-time
+      responses:
+        '201':
+          description: Date-time accepted
+        '400':
+          description: Invalid date-time
+  /formats/email:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              format: email
+      responses:
+        '201':
+          description: Email accepted
+        '400':
+          description: Invalid email
+  /formats/password:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              format: password
+      responses:
+        '201':
+          description: Password accepted
+        '400':
+          description: Invalid password value
+  /formats/url:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              format: url
+      responses:
+        '201':
+          description: URL accepted
+        '400':
+          description: Invalid URL
+  /formats/uuid:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              format: uuid
+      responses:
+        '201':
+          description: UUID accepted
+        '400':
+          description: Invalid UUID
   /composition/all-of:
     post:
       requestBody:

@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -267,6 +267,25 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       '/number/decimal',
       configuration,
     ), 0);
+
+    for (const format of ['base64', 'date-time', 'email', 'password', 'url', 'uuid']) {
+      const formatPath = `/formats/${format}`;
+      const formatApi = compositionInfo.apis.find((api) => api.path === formatPath);
+      const formatTests = compositionManager.prepare({ ...compositionInfo, apis: [formatApi] });
+      const validFormatTests = formatTests[formatPath].post
+        .filter((generatedTest) => generatedTest.expectSuccess)
+        .slice(0, 1);
+      assert.equal(validFormatTests.length, 1, `${format} generated a valid value`);
+      assert.equal(await runTestsForApi(
+        null,
+        null,
+        null,
+        { ...formatTests, [formatPath]: { post: validFormatTests } },
+        ['post'],
+        formatPath,
+        configuration,
+      ), 0, `${format} value passed the mock contract`);
+    }
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);

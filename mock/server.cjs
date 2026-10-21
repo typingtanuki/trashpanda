@@ -42,6 +42,24 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname.startsWith('/formats/') && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      const format = url.pathname.split('/').pop();
+      let valid = typeof value === 'string';
+      try {
+        if (format === 'base64') valid &&= Buffer.from(value, 'base64').toString('base64') === value;
+        if (format === 'date-time') valid &&= Number.isFinite(Date.parse(value));
+        if (format === 'email') valid &&= /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
+        if (format === 'password') valid &&= value.length > 0;
+        if (format === 'url') valid &&= ['http:', 'https:'].includes(new URL(value).protocol);
+        if (format === 'uuid') valid &&= /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+      } catch {
+        valid = false;
+      }
+      send(valid ? 201 : 400, { format, accepted: valid });
+      return;
+    }
+
     if (url.pathname.startsWith('/composition/') && request.method === 'POST') {
       const value = JSON.parse(rawBody);
       const valid = value !== null && typeof value === 'object' && !Array.isArray(value);
