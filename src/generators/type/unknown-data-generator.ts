@@ -1,8 +1,9 @@
+import {randomUUID} from "node:crypto";
+
 import {TypeType} from '../../schema/type-description';
 import {DataGenerator, DataGeneratorProperties} from '../data-generator';
 import {TrackingValue} from '../possible-values';
 import {Series} from '../series';
-import {randomUUID} from "node:crypto";
 
 export class UnknownDataGenerator implements DataGenerator<unknown> {
     canHandle(properties: DataGeneratorProperties): boolean {

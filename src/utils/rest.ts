@@ -1,100 +1,103 @@
-import { Api } from './api';
-import { CliManager } from './cli-manager';
-import { FileReporter } from './file-reporter';
-import { safeStringify } from './safe-stringify';
-import { sleep } from './test-runner';
-import { TrackingValue } from '../generators/possible-values';
-import { OPTIONAL_BLANK } from '../generators/valid-generator';
+import {Api} from './api';
+import {CliManager} from './cli-manager';
+import {FileReporter} from './file-reporter';
+import {safeStringify} from './safe-stringify';
+import {sleep} from './test-runner';
+import {TrackingValue} from '../generators/possible-values';
+import {OPTIONAL_BLANK} from '../generators/valid-generator';
 
 export interface RestResponse {
-  status: number;
-  statusText: string;
-  responseText: string;
-  headers: Record<string, string>;
-  responseHeaders: Record<string, string>;
-  duration: number;
+    status: number;
+    statusText: string;
+    responseText: string;
+    headers: Record<string, string>;
+    responseHeaders: Record<string, string>;
+    duration: number;
 }
 
 export async function rest(
-  baseUrl: string,
-  token: string | null,
-  api: Api,
-  body: TrackingValue<unknown>,
+    baseUrl: string,
+    token: string | null,
+    api: Api,
+    body: TrackingValue<unknown>,
 ): Promise<RestResponse> {
-  const headers: Record<string, string> = {};
-  const config: RequestInit = {
-    method: api.method.toUpperCase(),
-    headers,
-  };
-
-  headers['content-type'] = 'application/json; charset=utf-8';
-  headers['accept'] = 'application/json';
-  headers['accept-encoding'] = 'gzip, deflate, br, zstd';
-
-  if (token) {
-    const header = 'Authorization';
-    headers[header] = token;
-  }
-
-  if (body.value && body.value !== OPTIONAL_BLANK) {
-    config.body = safeStringify(body.value);
-  }
-
-  const start = Date.now();
-
-  const url = baseUrl + api.path;
-
-  let retries = 30;
-
-  let response: Response | null = null;
-  let lastError: unknown = null;
-  while (retries > 0) {
-    retries--;
-    try {
-      response = await fetch(url, config);
-      break;
-    } catch (error) {
-      lastError = error;
-      await sleep(100);
-      CliManager.warn('Connection issue, retrying');
-    }
-  }
-
-  if (!response) {
-    return {
-      status: -1,
-      statusText: String(lastError),
-      responseText: 'No response',
-      headers,
-      responseHeaders: {},
-      duration: Date.now() - start,
+    const headers: Record<string, string> = {
+        'content-type': 'application/json; charset=utf-8',
+        'accept': 'application/json',
+        'accept-encoding': 'gzip, deflate, br, zstd',
     };
-  }
 
-  const duration = Date.now() - start;
-  const responseHeaders: Record<string, string> = {};
-  response.headers.forEach((value, key) => {
-    responseHeaders[key] = value;
-  });
+    if (token) {
+        const header = 'Authorization';
+        headers[header] = token;
+    }
 
-  const responseText = await response.text();
+    const config: RequestInit = {
+        method: api.method.toUpperCase(),
+        headers,
+    };
 
-  const out: RestResponse = {
-    status: response.status,
-    statusText: response.statusText,
-    responseText,
-    headers,
-    responseHeaders,
-    duration,
-  };
-  FileReporter.restReporter.append('\n');
-  FileReporter.restReporter.append(api.method.toUpperCase() + ' ' + url + '\n');
-  FileReporter.restReporter.append('HEADERS: \n');
-  FileReporter.restReporter.append(safeStringify(headers, null, 4) + '\n');
-  FileReporter.restReporter.append('BODY: \n');
-  FileReporter.restReporter.append(safeStringify(body, null, 4) + '\n');
-  FileReporter.restReporter.append('RESPONSE: \n');
-  FileReporter.restReporter.append(safeStringify(out, null, 4) + '\n');
-  FileReporter.restReporter.append('\n');
-  return out;
+
+    if (body.value && body.value !== OPTIONAL_BLANK) {
+        config.body = safeStringify(body.value);
+    }
+
+    const start = Date.now();
+
+    const url = baseUrl + api.path;
+
+    let retries = 30;
+
+    let response: Response | null = null;
+    let lastError: unknown = null;
+    while (retries > 0) {
+        retries--;
+        try {
+            response = await fetch(url, config);
+            break;
+        } catch (error) {
+            lastError = error;
+            await sleep(100);
+            CliManager.warn('Connection issue, retrying');
+            CliManager.warn(safeStringify(error));
+        }
+    }
+
+    if (!response) {
+        return {
+            status: -1,
+            statusText: String(lastError),
+            responseText: 'No response',
+            headers,
+            responseHeaders: {},
+            duration: Date.now() - start,
+        };
+    }
+
+    const duration = Date.now() - start;
+    const responseHeaders: Record<string, string> = {};
+    response.headers.forEach((value, key) => {
+        responseHeaders[key] = value;
+    });
+
+    const responseText = await response.text();
+
+    const out: RestResponse = {
+        status: response.status,
+        statusText: response.statusText,
+        responseText,
+        headers,
+        responseHeaders,
+        duration,
+    };
+    FileReporter.restReporter.append('\n');
+    FileReporter.restReporter.append(api.method.toUpperCase() + ' ' + url + '\n');
+    FileReporter.restReporter.append('HEADERS: \n');
+    FileReporter.restReporter.append(safeStringify(headers, null, 4) + '\n');
+    FileReporter.restReporter.append('BODY: \n');
+    FileReporter.restReporter.append(safeStringify(body, null, 4) + '\n');
+    FileReporter.restReporter.append('RESPONSE: \n');
+    FileReporter.restReporter.append(safeStringify(out, null, 4) + '\n');
+    FileReporter.restReporter.append('\n');
+    return out;
 }

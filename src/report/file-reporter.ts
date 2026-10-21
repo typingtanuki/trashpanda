@@ -202,11 +202,11 @@ export class FileReporter {
       ],
       { showGrid: true, firstColumnHeader: true },
     );
-    this.monospace(makeCommand(test.api, response), true, 'bash');
+    this.monospace(makeCurlCommand(test.api, response), true, 'bash');
   }
 }
 
-function makeCommand(api: Api, response: ApiResponseDetails): string {
+export function makeCurlCommand(api: Api, response: ApiResponseDetails): string {
   let args = '';
   for (const header of Object.entries(response.headers)) {
     args += ` -H '${header[0]}:${header[1]}'`;

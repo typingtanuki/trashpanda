@@ -1,3 +1,5 @@
+import {randomUUID} from "node:crypto";
+
 import {TypeDescription, TypeType} from '../../schema/type-description';
 import {shuffle} from '../../utils/list';
 import {resolveSchemaStrict} from '../../utils/swagger-utils';
@@ -8,11 +10,6 @@ import {TrackingValue} from '../possible-values';
 import {Series} from '../series';
 import {buildObject} from '../utils/build-object';
 import {makeValidValues} from '../valid-generator';
-import {ReferenceDescription} from "../../schema/reference-description";
-import {StringUuidDataGenerator} from "./string-uuid-data-generator";
-import {randomUUID} from "node:crypto";
-import {CliManager} from "../../utils/cli-manager";
-import {safeStringify} from "../../utils/safe-stringify";
 
 export class ObjectDataGenerator<V> implements DataGenerator<V> {
     canHandle(properties: DataGeneratorProperties): boolean {

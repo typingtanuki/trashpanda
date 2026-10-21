@@ -34,6 +34,7 @@ export async function getToken(
 
       CliManager.error(safeStringify(response, null, 2));
     } catch (error) {
+      CliManager.error(`Error accessing ${url}`);
       CliManager.error(error);
     }
     await sleep(5000);

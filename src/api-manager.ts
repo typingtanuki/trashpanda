@@ -43,15 +43,13 @@ import HttpMethods = OpenAPIV3.HttpMethods;
 import PathItemObject = OpenAPIV3.PathItemObject;
 import ParameterObject = OpenAPIV3.ParameterObject;
 import OperationObject = OpenAPIV3.OperationObject;
-import {safeStringify} from "./utils/safe-stringify";
 
 interface ExtendedAPI extends OpenAPIV3.OperationObject {
     'x-duration'?: number;
 }
 
 export class ApiManager {
-    constructor(private readonly configuration: TrashPandaConfiguration) {
-    }
+    constructor(private readonly configuration: TrashPandaConfiguration) {}
 
     async scanApis(args: string[]): Promise<ApiInfo> {
         const document: OpenAPI.Document = await SwaggerParser.parse(
