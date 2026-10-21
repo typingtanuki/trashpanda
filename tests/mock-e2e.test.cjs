@@ -22,6 +22,11 @@ test('generated tests pass valid cases and detect a deliberate server error', as
   try {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
+    const largeQueryResponse = await fetch(
+      `http://127.0.0.1:${address.port}/items/1?tag=${'x'.repeat(20_000)}`,
+    );
+    assert.equal(largeQueryResponse.status, 200);
+
     const configuration = {
       swagger: path.resolve(__dirname, '../mock/openapi.yaml'),
       api: `http://127.0.0.1:${address.port}`,

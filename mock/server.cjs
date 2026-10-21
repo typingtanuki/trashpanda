@@ -1,7 +1,7 @@
 const http = require('node:http');
 
 function createMockRestServer() {
-  return http.createServer(async (request, response) => {
+  return http.createServer({ maxHeaderSize: 16 * 1024 * 1024 }, async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     const rawBody = Buffer.concat(chunks).toString();
