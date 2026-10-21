@@ -44,6 +44,26 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /transport/reset:
+    get:
+      responses:
+        '200':
+          description: Deliberately terminated connection
+  /status/204:
+    get:
+      responses:
+        '204':
+          description: No content
+  /status/400:
+    get:
+      responses:
+        '400':
+          description: Documented client error
+  /status/503:
+    get:
+      responses:
+        '503':
+          description: Documented service error
   /health:
     get:
       responses:

@@ -83,6 +83,9 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       '/broken',
       '/parameters/optional-rejected',
       '/parameters/required-accepted',
+      '/status/400',
+      '/status/503',
+      '/transport/reset',
       '/undocumented-status',
     ]);
     const errors = fs.readFileSync('trashpanda-errors.txt', 'utf8');

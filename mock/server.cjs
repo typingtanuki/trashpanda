@@ -36,6 +36,27 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/transport/reset' && request.method === 'GET') {
+      response.destroy();
+      return;
+    }
+
+    if (url.pathname === '/status/204' && request.method === 'GET') {
+      response.writeHead(204);
+      response.end();
+      return;
+    }
+
+    if (url.pathname === '/status/400' && request.method === 'GET') {
+      send(400, { error: 'documented client error' });
+      return;
+    }
+
+    if (url.pathname === '/status/503' && request.method === 'GET') {
+      send(503, { error: 'documented service error' });
+      return;
+    }
+
     if (url.pathname === '/health' && request.method === 'GET') {
       send(200, { status: 'ok' });
       return;
