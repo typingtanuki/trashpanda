@@ -217,6 +217,21 @@ paths:
           description: Accepted
         '400':
           description: Invalid value
+  /number/decimal:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: number
+              minimum: -2
+              maximum: 2
+      responses:
+        '201':
+          description: Finite number in bounds
+        '400':
+          description: Not a bounded number
   /number/minimum:
     post:
       requestBody:

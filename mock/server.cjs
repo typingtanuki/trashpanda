@@ -99,6 +99,13 @@ function createMockRestServer() {
       bounds: (value) => value >= 5 && value <= 10,
     };
     const numberCase = url.pathname.match(/^\/number\/(minimum|maximum|bounds)$/);
+    if (request.method === 'POST' && url.pathname === '/number/decimal') {
+      const value = JSON.parse(rawBody || 'null');
+      const valid = typeof value === 'number' && Number.isFinite(value) && value >= -2 && value <= 2;
+      send(valid ? 201 : 400, { value });
+      return;
+    }
+
     if (request.method === 'POST' && (numberCase || url.pathname === '/numbers')) {
       const value = JSON.parse(rawBody || 'null');
       const valid = numberCase

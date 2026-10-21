@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -251,6 +251,22 @@ test('generated tests pass valid cases and detect a deliberate server error', as
         configuration,
       ), 0, `${compositionPath} accepted generated data`);
     }
+
+    const decimalApi = compositionInfo.apis.find((api) => api.path === '/number/decimal');
+    const decimalTests = compositionManager.prepare({ ...compositionInfo, apis: [decimalApi] });
+    const generatedDecimals = decimalTests['/number/decimal'].post.filter((generatedTest) =>
+      generatedTest.expectSuccess && Number(generatedTest.name.split(' ')[0]) >= 6,
+    ).slice(0, 3);
+    assert.equal(generatedDecimals.length, 3);
+    assert.equal(await runTestsForApi(
+      null,
+      null,
+      null,
+      { ...decimalTests, '/number/decimal': { post: generatedDecimals } },
+      ['post'],
+      '/number/decimal',
+      configuration,
+    ), 0);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);
