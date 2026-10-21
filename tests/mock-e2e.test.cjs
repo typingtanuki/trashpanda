@@ -61,7 +61,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -113,6 +113,26 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     );
     assert.equal(authFailures, 0);
     assert.equal(authTests['/private'].get.length, 7);
+
+    const advancedConfiguration = { ...configuration, suites: ['advanced_strings'] };
+    const advancedManager = new ApiManager(advancedConfiguration);
+    const advancedInfo = await advancedManager.scanApis([]);
+    const advancedApi = advancedInfo.apis.find((api) => api.path === '/strings/advanced');
+    const advancedTests = advancedManager.prepare({ ...advancedInfo, apis: [advancedApi] });
+    const advancedCaseCount = advancedTests['/strings/advanced'].post.length;
+    advancedTests['/strings/advanced'].post = advancedTests['/strings/advanced'].post.slice(0, 4);
+    const advancedFailures = await runTestsForApi(
+      null,
+      null,
+      null,
+      advancedTests,
+      ['post'],
+      '/strings/advanced',
+      advancedConfiguration,
+    );
+    assert.equal(advancedFailures, 0);
+    assert.ok(advancedCaseCount > 20);
+    assert.equal(advancedTests['/strings/advanced'].post.length, 4);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);

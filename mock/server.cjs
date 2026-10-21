@@ -30,6 +30,12 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/strings/advanced' && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      send(typeof value === 'string' ? 201 : 400, { accepted: typeof value === 'string' });
+      return;
+    }
+
     if (url.pathname === '/health' && request.method === 'GET') {
       send(200, { status: 'ok' });
       return;

@@ -31,6 +31,19 @@ paths:
           description: Authenticated
         '401':
           description: Missing or invalid token
+  /strings/advanced:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+      responses:
+        '201':
+          description: String accepted
+        '400':
+          description: Non-string value rejected
   /health:
     get:
       responses:
