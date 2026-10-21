@@ -36,6 +36,12 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/methods' && ['GET', 'PUT', 'POST', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH'].includes(request.method)) {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(request.method === 'HEAD' ? undefined : JSON.stringify({ method: request.method }));
+      return;
+    }
+
     if (url.pathname === '/performance/slow' && request.method === 'GET') {
       await new Promise((resolve) => setTimeout(resolve, 20));
       send(200, { status: 'slow but successful' });

@@ -44,6 +44,35 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /methods:
+    get:
+      responses:
+        '200':
+          description: GET supported
+    put:
+      responses:
+        '200':
+          description: PUT supported
+    post:
+      responses:
+        '200':
+          description: POST supported
+    delete:
+      responses:
+        '200':
+          description: DELETE supported
+    options:
+      responses:
+        '200':
+          description: OPTIONS supported
+    head:
+      responses:
+        '200':
+          description: HEAD supported
+    patch:
+      responses:
+        '200':
+          description: PATCH supported
   /performance/slow:
     get:
       x-duration: 1

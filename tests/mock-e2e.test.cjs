@@ -192,6 +192,25 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     );
     assert.equal(performanceFailures, 1);
     assert.match(fs.readFileSync('trashpanda-errors.txt', 'utf8'), /Performance issue/);
+
+    const methodManager = new ApiManager(configuration);
+    const methodInfo = await methodManager.scanApis([]);
+    const methodTests = methodManager.prepare({
+      ...methodInfo,
+      apis: methodInfo.apis.filter((api) => api.path === '/methods'),
+    });
+    const supportedMethods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'];
+    const methodFailures = await runTestsForApi(
+      null,
+      null,
+      null,
+      methodTests,
+      supportedMethods,
+      '/methods',
+      configuration,
+    );
+    assert.equal(methodFailures, 0);
+    assert.deepEqual(Object.keys(methodTests['/methods']).sort(), supportedMethods.sort());
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);
