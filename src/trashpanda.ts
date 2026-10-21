@@ -104,9 +104,12 @@ async function trash(args: string[]): Promise<void> {
   CliManager.log(`APIs: ${apis.apis.length}`);
   CliManager.log(`Tests: ${allTestsCount}`);
   CliManager.log(`Failures: ${allFailuresCount}`);
-  process.exit(0);
+  process.exitCode = allFailuresCount > 0 ? 1 : 0;
 }
 
 const args = process.argv.slice(2);
 
-trash(args).catch((error) => CliManager.error(error));
+trash(args).catch((error) => {
+  CliManager.error(error);
+  process.exitCode = 1;
+});
