@@ -57,6 +57,21 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     assert.ok(shortestItemTest);
     assert.ok(!shortestItemTest.api.path.includes('{itemId}'));
     assert.ok(shortestItemTest.api.resolvedPathParameters.itemId);
+    assert.ok(Array.isArray(shortestItemTest.api.resolvedQueryParameters.tag.value));
+    const selectedItemTests = generatedItemTests
+      .filter((generatedTest) => generatedTest.expectSuccess && generatedTest.api.path.includes('tag='))
+      .slice(0, 5);
+    const itemFailures = await runTestsForApi(
+      null,
+      null,
+      null,
+      { ...tests, '/items/{itemId}': { get: selectedItemTests } },
+      ['get'],
+      '/items/{itemId}',
+      configuration,
+    );
+    assert.equal(itemFailures, 0);
+    assert.ok(selectedItemTests.length > 0);
 
     let failures = 0;
 
