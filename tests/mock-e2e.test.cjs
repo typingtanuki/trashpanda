@@ -151,6 +151,26 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     assert.equal(advancedFailures, 0);
     assert.ok(advancedCaseCount > 20);
     assert.equal(advancedTests['/strings/advanced'].post.length, 4);
+
+    const injectionConfiguration = { ...configuration, suites: ['side_injection'] };
+    const injectionManager = new ApiManager(injectionConfiguration);
+    const injectionInfo = await injectionManager.scanApis([]);
+    const injectionApi = injectionInfo.apis.find((api) => api.path === '/strings/advanced');
+    const injectionTests = injectionManager.prepare({ ...injectionInfo, apis: [injectionApi] });
+    const generatedInjectionCount = injectionTests['/strings/advanced'].post.length;
+    injectionTests['/strings/advanced'].post = injectionTests['/strings/advanced'].post.slice(8, 12);
+    const injectionFailures = await runTestsForApi(
+      null,
+      null,
+      null,
+      injectionTests,
+      ['post'],
+      '/strings/advanced',
+      injectionConfiguration,
+    );
+    assert.ok(generatedInjectionCount > 20);
+    assert.equal(injectionFailures, 0);
+    assert.equal(injectionTests['/strings/advanced'].post.length, 4);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);
