@@ -23,9 +23,9 @@ export function errorReporter(
     FileReporter.errorReporter.append(`${cause}\n\n`);
     FileReporter.errorReporter.append(`API: ${api.method} ${api.path}\n\n`);
     FileReporter.errorReporter.append(`Expect success: ${expectSuccess}\n\n`);
-    FileReporter.errorReporter.append(`Token: ${token}\n\n`);
+    FileReporter.errorReporter.append(`Token: [REDACTED]\n\n`);
     FileReporter.errorReporter.append(`Body: ${safeStringify(body)}\n\n`);
-    FileReporter.errorReporter.append(`Configuration: ${safeStringify(configuration)}\n\n`);
+    FileReporter.errorReporter.append(`Configuration: ${safeStringify({ ...configuration, password: '[REDACTED]' })}\n\n`);
     FileReporter.errorReporter.append(`Rest: ${safeStringify(response)}\n\n`);
     FileReporter.errorReporter.append(`cURL: ${makeCurlCommand(api, {
         ...response,

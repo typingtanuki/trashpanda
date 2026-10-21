@@ -93,7 +93,7 @@ export async function rest(
     FileReporter.restReporter.append('\n');
     FileReporter.restReporter.append(api.method.toUpperCase() + ' ' + url + '\n');
     FileReporter.restReporter.append('HEADERS: \n');
-    FileReporter.restReporter.append(safeStringify(headers, null, 4) + '\n');
+    FileReporter.restReporter.append(safeStringify({ ...headers, ...(headers.Authorization ? { Authorization: '[REDACTED]' } : {}) }, null, 4) + '\n');
     FileReporter.restReporter.append('BODY: \n');
     FileReporter.restReporter.append(safeStringify(body, null, 4) + '\n');
     FileReporter.restReporter.append('RESPONSE: \n');
