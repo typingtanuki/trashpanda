@@ -247,16 +247,12 @@ export class ApiManager {
     }
 
     private apiMatch(name: string, args: string[]): boolean {
-        if (args.length > 0) {
-            for (const arg of args) {
-                if (name.includes(arg)) {
-                    return true;
-                }
-            }
-        }
-
         if (!this.checkSkipApi(this.configuration.skip ?? [], name)) {
             return false;
+        }
+
+        if (args.length > 0) {
+            return args.some((arg) => name.includes(arg));
         }
 
         return this.checkIncludeApi(this.configuration.match ?? [], name);
