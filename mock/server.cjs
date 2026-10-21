@@ -42,6 +42,13 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/boolean' && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      const valid = typeof value === 'boolean';
+      send(valid ? 201 : 400, { accepted: valid });
+      return;
+    }
+
     if (url.pathname === '/array' && request.method === 'POST') {
       const value = JSON.parse(rawBody);
       const valid = Array.isArray(value) && value.length >= 1 && value.length <= 3 &&

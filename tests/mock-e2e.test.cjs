@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -324,6 +324,24 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       configuration,
     );
     assert.equal(arrayFailures, 0);
+
+    const booleanApi = compositionInfo.apis.find((api) => api.path === '/boolean');
+    const booleanTests = compositionManager.prepare({ ...compositionInfo, apis: [booleanApi] });
+    const validBooleanTests = booleanTests['/boolean'].post.filter((generatedTest) => generatedTest.expectSuccess);
+    const invalidBooleanTests = booleanTests['/boolean'].post
+      .filter((generatedTest) => generatedTest.name.includes('invalid body'))
+      .slice(0, 3);
+    assert.ok(validBooleanTests.length >= 2);
+    assert.equal(invalidBooleanTests.length, 3);
+    assert.equal(await runTestsForApi(
+      null,
+      null,
+      null,
+      { ...booleanTests, '/boolean': { post: [...validBooleanTests, ...invalidBooleanTests] } },
+      ['post'],
+      '/boolean',
+      configuration,
+    ), 0);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);

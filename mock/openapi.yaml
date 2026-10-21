@@ -44,6 +44,19 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /boolean:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: boolean
+      responses:
+        '201':
+          description: Boolean body accepted
+        '400':
+          description: Non-boolean body rejected
   /array:
     post:
       requestBody:
