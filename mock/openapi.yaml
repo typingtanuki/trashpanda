@@ -44,6 +44,12 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /performance/slow:
+    get:
+      x-duration: 1
+      responses:
+        '200':
+          description: Deliberately slower than the one millisecond budget
   /transport/reset:
     get:
       responses:

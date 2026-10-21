@@ -36,6 +36,12 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/performance/slow' && request.method === 'GET') {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      send(200, { status: 'slow but successful' });
+      return;
+    }
+
     if (url.pathname === '/transport/reset' && request.method === 'GET') {
       response.destroy();
       return;

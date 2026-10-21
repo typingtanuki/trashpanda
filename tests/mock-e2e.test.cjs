@@ -175,6 +175,23 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     assert.ok(generatedInjectionCount > 20);
     assert.equal(injectionFailures, 0);
     assert.equal(injectionTests['/strings/advanced'].post.length, 4);
+
+    const performanceConfiguration = { ...configuration, suites: ['performance'] };
+    const performanceManager = new ApiManager(performanceConfiguration);
+    const performanceInfo = await performanceManager.scanApis([]);
+    const performanceApi = performanceInfo.apis.find((api) => api.path === '/performance/slow');
+    const performanceTests = performanceManager.prepare({ ...performanceInfo, apis: [performanceApi] });
+    const performanceFailures = await runTestsForApi(
+      null,
+      null,
+      null,
+      performanceTests,
+      ['get'],
+      '/performance/slow',
+      performanceConfiguration,
+    );
+    assert.equal(performanceFailures, 1);
+    assert.match(fs.readFileSync('trashpanda-errors.txt', 'utf8'), /Performance issue/);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);
