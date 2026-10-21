@@ -80,7 +80,19 @@ export async function rest(
         responseHeaders[key] = value;
     });
 
-    const responseText = await response.text();
+    let responseText: string;
+    try {
+        responseText = await response.text();
+    } catch (error) {
+        return {
+            status: -1,
+            statusText: `Could not read response: ${String(error)}`,
+            responseText: 'Response body could not be read',
+            headers,
+            responseHeaders,
+            duration,
+        };
+    }
 
     const out: RestResponse = {
         status: response.status,
