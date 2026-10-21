@@ -42,6 +42,13 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname.startsWith('/composition/') && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      const valid = value !== null && typeof value === 'object' && !Array.isArray(value);
+      send(valid ? 201 : 400, { accepted: valid });
+      return;
+    }
+
     if (url.pathname === '/payload/large' && request.method === 'POST') {
       const value = JSON.parse(rawBody);
       const bytes = typeof value === 'string' ? Buffer.byteLength(value) : 0;

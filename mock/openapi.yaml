@@ -44,6 +44,71 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /composition/all-of:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  properties:
+                    id:
+                      type: integer
+                      minimum: 1
+                - type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+      responses:
+        '201':
+          description: Composed object accepted
+        '400':
+          description: Not an object
+  /composition/one-of:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  properties:
+                    text:
+                      type: string
+                - type: object
+                  properties:
+                    count:
+                      type: integer
+      responses:
+        '201':
+          description: OneOf object accepted
+        '400':
+          description: Not an object
+  /composition/any-of:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - type: object
+                  properties:
+                    text:
+                      type: string
+                - type: object
+                  properties:
+                    count:
+                      type: integer
+      responses:
+        '201':
+          description: AnyOf object accepted
+        '400':
+          description: Not an object
   /payload/large:
     post:
       requestBody:

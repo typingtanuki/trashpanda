@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -230,6 +230,27 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       '/payload/large',
       largeConfiguration,
     ), 0);
+
+    const compositionPaths = ['/composition/all-of', '/composition/one-of', '/composition/any-of'];
+    const compositionManager = new ApiManager(configuration);
+    const compositionInfo = await compositionManager.scanApis([]);
+    for (const compositionPath of compositionPaths) {
+      const compositionApi = compositionInfo.apis.find((api) => api.path === compositionPath);
+      const compositionTests = compositionManager.prepare({ ...compositionInfo, apis: [compositionApi] });
+      const validCompositionTests = compositionTests[compositionPath].post
+        .filter((generatedTest) => generatedTest.expectSuccess)
+        .slice(0, 1);
+      assert.equal(validCompositionTests.length, 1, `${compositionPath} generated a valid case`);
+      assert.equal(await runTestsForApi(
+        null,
+        null,
+        null,
+        { ...compositionTests, [compositionPath]: { post: validCompositionTests } },
+        ['post'],
+        compositionPath,
+        configuration,
+      ), 0, `${compositionPath} accepted generated data`);
+    }
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);
