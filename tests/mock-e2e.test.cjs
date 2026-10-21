@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -305,6 +305,25 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       configuration,
     );
     assert.equal(enumFailures, 0);
+
+    const arrayApi = compositionInfo.apis.find((api) => api.path === '/array');
+    const arrayTests = compositionManager.prepare({ ...compositionInfo, apis: [arrayApi] });
+    const validArrayTests = arrayTests['/array'].post.filter((generatedTest) => generatedTest.expectSuccess);
+    const invalidArrayTests = arrayTests['/array'].post
+      .filter((generatedTest) => generatedTest.name.includes('invalid body'))
+      .slice(0, 4);
+    assert.ok(validArrayTests.length > 0);
+    assert.ok(invalidArrayTests.length > 0);
+    const arrayFailures = await runTestsForApi(
+      null,
+      null,
+      null,
+      { ...arrayTests, '/array': { post: [...validArrayTests, ...invalidArrayTests] } },
+      ['post'],
+      '/array',
+      configuration,
+    );
+    assert.equal(arrayFailures, 0);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);

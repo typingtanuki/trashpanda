@@ -121,7 +121,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
       properties.config,
       properties.depth + 1,
     )) {
-      if (notExists(value.value)) {
+      if (!notExists(value.value)) {
         possibleGood.push(value);
       }
     }
@@ -136,7 +136,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
       properties.config,
       properties.depth + 1,
     )) {
-      if (notExists(value.value)) {
+      if (!notExists(value.value)) {
         possibleBad.push(value);
       }
     }

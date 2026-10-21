@@ -42,6 +42,14 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/array' && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      const valid = Array.isArray(value) && value.length >= 1 && value.length <= 3 &&
+        value.every((item) => Number.isInteger(item) && item >= 1 && item <= 3);
+      send(valid ? 201 : 400, { accepted: valid, length: Array.isArray(value) ? value.length : null });
+      return;
+    }
+
     if (url.pathname === '/enum' && request.method === 'POST') {
       const value = JSON.parse(rawBody);
       const valid = value === 'red' || value === 'blue';
