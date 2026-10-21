@@ -280,6 +280,7 @@ export class ApiManager {
                     const body = prepareBody(
                         pathEntry.requestBody as OpenAPIV3.RequestBodyObject,
                         refs,
+                        `${method.toUpperCase()} ${name}`,
                     );
 
                     const headers = (pathEntry.security ?? []).map((s) =>
@@ -344,9 +345,19 @@ export class ApiManager {
     }
 }
 
+export function assertSupportedRequestMediaTypes(
+    content: Record<string, unknown> | undefined,
+    operation: string,
+): void {
+    if (content && Object.keys(content).length > 0 && !content['application/json']) {
+        throw new Error(`Unsupported request media type for ${operation}; only application/json is supported`);
+    }
+}
+
 function prepareBody(
     request: OpenAPIV3.RequestBodyObject | undefined,
     refs: References,
+    operation: string,
 ): MediaTypeDescription {
     const bodyContent: Record<string, TypeDescription | undefined> = {};
     const body: MediaTypeDescription = {
@@ -354,6 +365,8 @@ function prepareBody(
     };
 
     const content = request?.content;
+
+    assertSupportedRequestMediaTypes(content, operation);
 
     if (content) {
         for (const [media, type] of Object.entries(content)) {

@@ -15,7 +15,7 @@ export async function runTestsForApi(
     configuration: TrashPandaConfiguration,
 ): Promise<number> {
     const context: TestRunnerContext = {
-        token: await getToken(configuration),
+        token: configuration.hasAuth ? await getToken(configuration) : '',
         failedTypes: new Set(),
         slowestApi: 0,
         totalTests: 0,
@@ -83,7 +83,7 @@ async function runSingleTest(
     context: TestRunnerContext,
 ): Promise<void> {
     const response: ApiResponseDetails = await test.executor(context.token);
-    if (response.duration ?? 0 > context.slowestApi) {
+    if ((response.duration ?? 0) > context.slowestApi) {
         context.slowestApi = response.duration ?? 0;
     }
 

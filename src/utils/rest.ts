@@ -19,6 +19,15 @@ export function shouldSendBody(value: unknown): boolean {
     return value !== null && value !== undefined && value !== OPTIONAL_BLANK;
 }
 
+export function redactHeaders(headers: Record<string, string>): Record<string, string> {
+    return Object.fromEntries(
+        Object.entries(headers).map(([name, value]) => [
+            name,
+            name.toLowerCase() === 'authorization' ? '[REDACTED]' : value,
+        ]),
+    );
+}
+
 export async function rest(
     baseUrl: string,
     token: string | null,
@@ -72,7 +81,7 @@ export async function rest(
             status: -1,
             statusText: String(lastError),
             responseText: 'No response',
-            headers,
+            headers: redactHeaders(headers),
             responseHeaders: {},
             duration: Date.now() - start,
         };
@@ -92,7 +101,7 @@ export async function rest(
             status: -1,
             statusText: `Could not read response: ${String(error)}`,
             responseText: 'Response body could not be read',
-            headers,
+            headers: redactHeaders(headers),
             responseHeaders,
             duration,
         };
@@ -102,14 +111,14 @@ export async function rest(
         status: response.status,
         statusText: response.statusText,
         responseText,
-        headers,
+        headers: redactHeaders(headers),
         responseHeaders,
         duration,
     };
     FileReporter.restReporter.append('\n');
     FileReporter.restReporter.append(api.method.toUpperCase() + ' ' + url + '\n');
     FileReporter.restReporter.append('HEADERS: \n');
-    FileReporter.restReporter.append(safeStringify({ ...headers, ...(headers.Authorization ? { Authorization: '[REDACTED]' } : {}) }, null, 4) + '\n');
+    FileReporter.restReporter.append(safeStringify(redactHeaders(headers), null, 4) + '\n');
     FileReporter.restReporter.append('BODY: \n');
     FileReporter.restReporter.append(safeStringify(body, null, 4) + '\n');
     FileReporter.restReporter.append('RESPONSE: \n');
