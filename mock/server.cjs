@@ -11,6 +11,25 @@ function createMockRestServer() {
       response.end(JSON.stringify(body));
     };
 
+    if (url.pathname === '/login' && request.method === 'POST') {
+      const credentials = JSON.parse(rawBody || '{}');
+      if (credentials.username === 'mock-user' && credentials.password === 'mock-password') {
+        send(200, { accessToken: 'mock-token' });
+      } else {
+        send(401, { error: 'invalid credentials' });
+      }
+      return;
+    }
+
+    if (url.pathname === '/private' && request.method === 'GET') {
+      if (request.headers.authorization !== 'Bearer mock-token') {
+        send(401, { error: 'unauthorized' });
+      } else {
+        send(200, { status: 'authorized' });
+      }
+      return;
+    }
+
     if (url.pathname === '/health' && request.method === 'GET') {
       send(200, { status: 'ok' });
       return;

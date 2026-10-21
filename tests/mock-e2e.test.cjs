@@ -61,7 +61,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (api === '/items/{itemId}') continue;
+      if (['/items/{itemId}', '/login', '/private'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -89,6 +89,30 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     assert.match(errors, /Server crash/);
     assert.match(errors, /Status 202 is not in API definition/);
     assert.ok(fs.readFileSync('trashpanda-rest.txt', 'utf8').includes('/health'));
+
+    const authConfiguration = {
+      ...configuration,
+      hasAuth: true,
+      user: 'mock-user',
+      password: 'mock-password',
+      loginEndpoint: '/login',
+      loginPayload: JSON.stringify({ username: '{username}', password: '{password}' }),
+    };
+    const authManager = new ApiManager(authConfiguration);
+    const authInfo = await authManager.scanApis([]);
+    const protectedApi = authInfo.apis.find((api) => api.path === '/private');
+    const authTests = authManager.prepare({ ...authInfo, apis: [protectedApi] });
+    const authFailures = await runTestsForApi(
+      null,
+      null,
+      null,
+      authTests,
+      ['get'],
+      '/private',
+      authConfiguration,
+    );
+    assert.equal(authFailures, 0);
+    assert.equal(authTests['/private'].get.length, 7);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);
