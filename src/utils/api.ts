@@ -2,8 +2,43 @@ import {PossibleValues, TrackingValue} from '../generators/possible-values';
 import {OPTIONAL_BLANK} from '../generators/valid-generator';
 import {HttpMethods} from '../schema/http-methods';
 import {MediaTypeDescription} from '../schema/type-description';
+import {ParameterDescription} from '../schema/parameter-description';
 
 const DUMMY_PREFIX = 'http://example.com';
+
+function appendQueryParameter(
+    params: URLSearchParams,
+    parameter: ParameterDescription,
+    value: unknown,
+): void {
+    const style = parameter.style ?? 'form';
+    const explode = parameter.explode ?? style === 'form';
+    const name = parameter.name;
+    const delimiter = style === 'spaceDelimited' ? ' ' : style === 'pipeDelimited' ? '|' : ',';
+
+    if (Array.isArray(value)) {
+        if (style === 'form' && explode) {
+            for (const item of value) params.append(name, String(item));
+        } else {
+            params.append(name, value.map(String).join(delimiter));
+        }
+        return;
+    }
+
+    if (value !== null && typeof value === 'object') {
+        const entries = Object.entries(value as Record<string, unknown>);
+        if (style === 'deepObject') {
+            for (const [key, item] of entries) params.append(`${name}[${key}]`, String(item));
+        } else if (style === 'form' && explode) {
+            for (const [key, item] of entries) params.append(key, String(item));
+        } else {
+            params.append(name, entries.flatMap(([key, item]) => [key, String(item)]).join(delimiter));
+        }
+        return;
+    }
+
+    params.append(name, String(value));
+}
 
 export interface Api {
     path: string;
@@ -11,7 +46,7 @@ export interface Api {
     duration: number;
     method: HttpMethods;
     securityHeaders: string[];
-    possibleStatuses: number[];
+    possibleStatuses: string[];
     body: MediaTypeDescription;
     resolvedPathParameters: Record<string, TrackingValue<unknown>>;
     resolvedQueryParameters: Record<string, TrackingValue<unknown>>;
@@ -46,7 +81,7 @@ export function resolveApiParameters(
     }
 
     if (queryParameters.length > 0) {
-        const urlBuilder = new URL(DUMMY_PREFIX + api.path);
+        const urlBuilder = new URL(DUMMY_PREFIX + url);
 
         for (const queryParameter of queryParameters) {
             const index = testIndex % queryParameter.values.length;
@@ -60,10 +95,7 @@ export function resolveApiParameters(
             }
 
             resolvedQueryParameters[queryParameter.parameter.name] = value;
-            urlBuilder.searchParams.append(
-                queryParameter.parameter.name,
-                String(value.value),
-            );
+            appendQueryParameter(urlBuilder.searchParams, queryParameter.parameter, value.value);
         }
         return {
             ...api,

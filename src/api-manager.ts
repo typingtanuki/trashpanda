@@ -27,7 +27,6 @@ import {Api} from './utils/api';
 import {BarType, CliManager} from './utils/cli-manager';
 import {TestSuites, TrashPandaConfiguration} from './utils/configurator';
 import {removeValue} from './utils/list';
-import {handleCode} from './utils/status-utils';
 import {resolveSchema} from './utils/swagger-utils';
 import {
     ApiInfo,
@@ -60,7 +59,14 @@ export class ApiManager {
         );
         const paths: PathsObject<string, any> = document.paths as any;
 
-        const apis = this.extractApis(paths, refs, args);
+        const documentV3 = document as OpenAPIV3.Document;
+        const apis = this.extractApis(
+            paths,
+            refs,
+            args,
+            documentV3.security ?? [],
+            documentV3.components?.securitySchemes ?? {},
+        );
         apis.sort((a: Api, b: Api) => -a.path.localeCompare(b.path));
 
         CliManager.log(`Found ${apis.length} APIs...`);
@@ -135,21 +141,25 @@ export class ApiManager {
         );
 
         const path: PathItemObject<any> = paths[api.path];
-        const pathEntry: PathItemObject<any> & SecuredPath = path[api.method];
+        const pathEntry: (OperationObject<object> & SecuredPath) | undefined = path[api.method];
         if (!pathEntry) {
             throw new Error(`Missing API for ${api.method} ${api.path}`);
         }
 
-        const queryParameters: ParameterDescription[] = this.extractParameter(
-            'query',
-            pathEntry,
-            refs,
-        );
-        const pathParameters: ParameterDescription[] = this.extractParameter(
-            'path',
-            pathEntry,
-            refs,
-        );
+        const inheritedParameters = (path.parameters ?? []) as ParameterObject[];
+        const operationParameters = (pathEntry.parameters ?? []) as ParameterObject[];
+        const parameters = [
+            ...inheritedParameters.filter((parameter) =>
+                !operationParameters.some(
+                    (operationParameter) =>
+                        operationParameter.name === parameter.name &&
+                        operationParameter.in === parameter.in,
+                ),
+            ),
+            ...operationParameters,
+        ];
+        const queryParameters = this.extractParameter('query', parameters, refs);
+        const pathParameterValues = this.extractParameter('path', parameters, refs);
 
         const validQueryParameterVariations = queryParameters.map((param) => {
             return makeValid(param, {
@@ -172,7 +182,7 @@ export class ApiManager {
             });
         });
 
-        const validPathParameterVariations = pathParameters.map((param) => {
+        const validPathParameterVariations = pathParameterValues.map((param) => {
             return makeValid(param, {
                 parameterLocation: ParameterLocation.Path,
                 refs,
@@ -182,7 +192,7 @@ export class ApiManager {
                 ),
             });
         });
-        const invalidPathParameterVariations = pathParameters.map((param) => {
+        const invalidPathParameterVariations = pathParameterValues.map((param) => {
             return makeInvalid(param, {
                 parameterLocation: ParameterLocation.Path,
                 refs,
@@ -262,6 +272,8 @@ export class ApiManager {
         paths: PathsObject<string, any>,
         refs: References,
         args: string[],
+        globalSecurity: OpenAPIV3.SecurityRequirementObject[],
+        securitySchemes: Record<string, OpenAPIV3.SecuritySchemeObject | OpenAPIV3.ReferenceObject>,
     ): Api[] {
         const apiNames: string[] = Object.keys(paths);
         apiNames.sort();
@@ -277,21 +289,19 @@ export class ApiManager {
             for (const method of Object.values(HttpMethods)) {
                 const pathEntry: OperationObject<object> | undefined = item[method];
                 if (pathEntry) {
+                    const security = pathEntry.security ?? globalSecurity;
+                    assertBearerSecurity(security, securitySchemes, `${method.toUpperCase()} ${name}`);
                     const body = prepareBody(
                         pathEntry.requestBody as OpenAPIV3.RequestBodyObject,
                         refs,
                         `${method.toUpperCase()} ${name}`,
                     );
 
-                    const headers = (pathEntry.security ?? []).map((s) =>
-                        Object.keys(s)[0].replaceAll('access-token', 'Authorization'),
+                    const headers = security.flatMap((requirement) =>
+                        Object.keys(requirement).map(() => 'Authorization'),
                     );
 
-                    const possibleStatuses: number[] = [];
-                    const codes = Object.keys(pathEntry.responses);
-                    for (const code of codes) {
-                        possibleStatuses.push(handleCode(code, method));
-                    }
+                    const possibleStatuses = Object.keys(pathEntry.responses);
 
                     const entry = pathEntry as ExtendedAPI;
                     let duration = 300;
@@ -318,13 +328,10 @@ export class ApiManager {
 
     private extractParameter(
         type: string,
-        pathEntry: PathItemObject<any>,
+        parameters: ParameterObject[],
         refs: References,
     ): ParameterDescription[] {
         const out: ParameterDescription[] = [];
-        const parameters: ParameterObject[] = [
-            ...(pathEntry.parameters as ParameterObject[]),
-        ];
         for (const parameter of parameters) {
             if (parameter.in === type) {
                 const value = resolveSchema(
@@ -336,12 +343,29 @@ export class ApiManager {
                         in: parameter.in,
                         name: parameter.name,
                         required: parameter.required,
+                        style: parameter.style,
+                        explode: parameter.explode,
                         schema: value,
                     });
                 }
             }
         }
         return out;
+    }
+}
+
+export function assertBearerSecurity(
+    requirements: OpenAPIV3.SecurityRequirementObject[],
+    schemes: Record<string, OpenAPIV3.SecuritySchemeObject | OpenAPIV3.ReferenceObject>,
+    operation: string,
+): void {
+    for (const requirement of requirements) {
+        for (const name of Object.keys(requirement)) {
+            const scheme = schemes[name];
+            if (!scheme || '$ref' in scheme || scheme.type !== 'http' || scheme.scheme.toLowerCase() !== 'bearer') {
+                throw new Error(`Unsupported security scheme ${name} for ${operation}; only HTTP bearer is supported`);
+            }
+        }
     }
 }
 

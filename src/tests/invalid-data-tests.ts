@@ -95,7 +95,7 @@ export function addInvalidDataTests(
           errors: [],
         });
       }
-      if (body.value && successApi !== null) {
+      if (body.reasonOfInterest !== 'no body' && successApi !== null) {
         out.push({
           api: successApi,
           name: `${i} Valid token, missing body`,

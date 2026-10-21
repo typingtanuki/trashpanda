@@ -1,8 +1,11 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { ApiManager, assertSupportedRequestMediaTypes } = require('../dist/api-manager.js');
+const { ApiManager, assertBearerSecurity, assertSupportedRequestMediaTypes } = require('../dist/api-manager.js');
 const { redactHeaders, shouldSendBody } = require('../dist/utils/rest.js');
 const { runTestsForApi } = require('../dist/utils/test-runner.js');
+const { resolveApiParameters } = require('../dist/utils/api.js');
+const { checkMissingStatus } = require('../dist/utils/status-utils.js');
+const { unfilterMinMax, unfilterMinMaxLength } = require('../dist/utils/data-builder.js');
 const { CliManager } = require('../dist/utils/cli-manager.js');
 
 test('request bodies preserve falsy JSON values and omit blanks', () => {
@@ -68,6 +71,92 @@ test('test runner reports the maximum request duration', async () => {
     CliManager.log = originalLog;
   }
   assert.ok(messages.some((message) => message.includes('4000')));
+});
+
+test('repeated failure causes are warned after their first occurrence', async () => {
+  const originalWarn = CliManager.warn;
+  const warnings = [];
+  CliManager.warn = (message) => warnings.push(String(message));
+  const failedResponse = {
+    duration: 1,
+    cause: 'same failure',
+    headers: {},
+    body: { value: null },
+    url: 'http://localhost/items',
+    status: 500,
+    statusText: 'Error',
+    responseText: '',
+    responseHeaders: {},
+  };
+  const testCase = {
+    api: { path: '/items', method: 'GET', securityHeaders: [] },
+    name: 'failure',
+    expectSuccess: true,
+    errors: [],
+    executor: async () => failedResponse,
+  };
+  try {
+    await runTestsForApi(null, null, null, { '/items': { GET: [testCase, { ...testCase, errors: [] }] } }, ['GET'], '/items', {
+      hasAuth: false, suites: [], api: 'http://localhost',
+    });
+  } finally {
+    CliManager.warn = originalWarn;
+  }
+  assert.equal(warnings.length, 1);
+});
+
+test('bounded schemas retain invalid values below and above their limits', () => {
+  const values = [0, 1, 5, 10, 11].map((value) => ({ value }));
+  assert.deepEqual(unfilterMinMax(values, 1, 10).map(({ value }) => value), [0, 11]);
+  const strings = ['x', 'xx', 'xxxxx', 'xxxxxxxxxxx'].map((value) => ({ value }));
+  assert.deepEqual(unfilterMinMaxLength(strings, 2, 10, false).map(({ value }) => value), ['x', 'xxxxxxxxxxx']);
+});
+
+test('missing-body cases are produced for falsy valid body values', () => {
+  const { addInvalidDataTests } = require('../dist/tests/invalid-data-tests.js');
+  const parameters = {
+    api: { path: '/data', method: 'POST', securityHeaders: [] },
+    validBodies: [{ value: false, reasonOfInterest: 'boolean', pathOfInterest: '.', series: 'valid' }],
+    validQueryParameterVariations: [],
+    invalidQueryParameterVariations: [],
+    validPathParameterVariations: [],
+    invalidPathParameterVariations: [],
+  };
+  const tests = [];
+  addInvalidDataTests(0, tests, parameters, { suites: [] });
+  assert.ok(tests.some(({ name }) => name.includes('missing body')));
+});
+
+test('path substitution is preserved when query parameters are added', () => {
+  const api = { path: '/items/{id}', rootPath: '/items/{id}', method: 'GET' };
+  const pathParameter = { parameter: { name: 'id' }, values: [{ value: 7 }] };
+  const queryParameter = { parameter: { name: 'tag' }, values: [{ value: 'blue' }] };
+  assert.equal(resolveApiParameters(api, [queryParameter], [pathParameter], 0).path, '/items/7?tag=blue');
+});
+
+test('query arrays follow OpenAPI form/explode defaults', () => {
+  const api = { path: '/items', rootPath: '/items', method: 'GET' };
+  const query = {
+    parameter: { name: 'tag', schema: { type: 'array' } },
+    values: [{ value: ['red', 'blue'] }],
+  };
+  assert.equal(resolveApiParameters(api, [query], [], 0).path, '/items?tag=red&tag=blue');
+});
+
+test('status checks recognize exact, wildcard, and default response codes', () => {
+  const statuses = ['200', '2XX'];
+  assert.equal(checkMissingStatus(statuses, 204, ['statuses']), false);
+  assert.equal(checkMissingStatus(['default'], 418, ['statuses']), false);
+  assert.equal(checkMissingStatus(statuses, 404, ['statuses']), true);
+});
+
+test('unsupported security schemes fail clearly', () => {
+  assert.throws(() => assertBearerSecurity([{ apiKey: [] }], {
+    apiKey: { type: 'apiKey', in: 'header', name: 'X-API-Key' },
+  }, 'GET /items'), /only HTTP bearer is supported/);
+  assert.doesNotThrow(() => assertBearerSecurity([{ bearer: [] }], {
+    bearer: { type: 'http', scheme: 'bearer' },
+  }, 'GET /items'));
 });
 
 test('configured skips take precedence over positional endpoint matches', () => {

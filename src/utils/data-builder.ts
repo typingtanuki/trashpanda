@@ -19,14 +19,12 @@ export function unfilterMinMax(
             out.push(value);
             continue;
         }
-        if (minimum !== undefined && value.value >= minimum) {
-            continue;
+        if (
+            (minimum !== undefined && value.value < minimum) ||
+            (maximum !== undefined && value.value > maximum)
+        ) {
+            out.push(value);
         }
-        if (maximum !== undefined && value.value <= maximum) {
-            continue;
-        }
-
-        out.push(value);
     }
     return out;
 }
@@ -50,20 +48,15 @@ export function unfilterMinMaxLength(
 
         const length = lengthOfValue(value.value, trimmed);
 
-        if (minimum !== undefined && length >= minimum) {
-            continue;
+        if (
+            (minimum !== undefined && length < minimum) ||
+            (maximum !== undefined && length > maximum)
+        ) {
+            out.push({
+                ...value,
+                reasonOfInterest: 'Out of length limits: ' + value.reasonOfInterest,
+            });
         }
-        if (maximum !== undefined && length <= maximum) {
-            continue;
-        }
-        if (minimum === undefined && maximum === undefined) {
-            continue;
-        }
-
-        out.push({
-            ...value,
-            reasonOfInterest: 'Out of length limits: ' + value.reasonOfInterest,
-        });
     }
     return out;
 }

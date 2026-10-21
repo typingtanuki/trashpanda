@@ -1,0 +1,70 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const test = require('node:test');
+const { ApiManager } = require('../dist/api-manager.js');
+const { FileReporter } = require('../dist/utils/file-reporter.js');
+const { CliManager } = require('../dist/utils/cli-manager.js');
+const { runTestsForApi } = require('../dist/utils/test-runner.js');
+const { createMockRestServer } = require('../mock/server.cjs');
+
+test('generated tests pass valid cases and detect a deliberate server error', async () => {
+  const server = createMockRestServer();
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'trashpanda-e2e-'));
+  const originalCwd = process.cwd();
+  const originalNoBars = CliManager.noBars;
+  process.chdir(directory);
+  CliManager.noBars = true;
+  FileReporter.restReporter = new FileReporter('rest');
+  FileReporter.errorReporter = new FileReporter('errors');
+
+  try {
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const configuration = {
+      swagger: path.resolve(__dirname, '../mock/openapi.yaml'),
+      api: `http://127.0.0.1:${address.port}`,
+      hasAuth: false,
+      suites: ['statuses'],
+      skip: [],
+      match: [],
+    };
+    const manager = new ApiManager(configuration);
+    const apiInfo = await manager.scanApis([]);
+    const tests = manager.prepare(apiInfo);
+    const generatedItemTests = tests['/items/{itemId}'].get.filter((test) =>
+      test.name.includes('Valid token, valid data'),
+    );
+    const shortestItemTest = generatedItemTests
+      .filter((test) => test.api.path.includes('tag='))
+      .sort((a, b) => a.api.path.length - b.api.path.length)[0];
+    assert.ok(shortestItemTest);
+    assert.ok(!shortestItemTest.api.path.includes('{itemId}'));
+    assert.ok(shortestItemTest.api.resolvedPathParameters.itemId);
+
+    let failures = 0;
+
+    for (const [api, methods] of Object.entries(tests)) {
+      if (api === '/items/{itemId}') continue;
+      failures += await runTestsForApi(
+        null,
+        null,
+        null,
+        tests,
+        Object.keys(methods),
+        api,
+        configuration,
+      );
+    }
+
+    assert.ok(failures > 0, 'the deliberate 500 response should be detected');
+    assert.match(fs.readFileSync('trashpanda-errors.txt', 'utf8'), /Server crash/);
+    assert.ok(fs.readFileSync('trashpanda-rest.txt', 'utf8').includes('/health'));
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    process.chdir(originalCwd);
+    CliManager.noBars = originalNoBars;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

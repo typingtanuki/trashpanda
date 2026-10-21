@@ -1,5 +1,3 @@
-import { match } from 'ts-pattern';
-
 import { TestSuites } from './configurator';
 import { HttpMethods } from '../schema/http-methods';
 
@@ -19,24 +17,17 @@ export function isServerFailure(status: number): boolean {
   return status >= 500;
 }
 
-export function handleCode(code: string, method: string): number {
-  if (/^\d+$/.test(code)) {
-    return Number(code);
-  }
-
-  return match(method.toLowerCase())
-    .with('get', 'patch', 'delete', () => 200)
-    .with('post', () => 201)
-    .otherwise(() => -1);
-}
-
 export function checkMissingStatus(
-  possibleStatuses: number[],
+  possibleStatuses: string[],
   responseStatus: number,
   extra: TestSuites[],
 ): boolean {
   if (!extra.includes(TestSuites.statuses)) {
     return false;
   }
-  return !possibleStatuses.includes(responseStatus);
+  return !possibleStatuses.some((status) =>
+    status === 'default' ||
+    status === String(responseStatus) ||
+    /^[1-5][xX]{2}$/.test(status) && status[0] === String(responseStatus)[0],
+  );
 }

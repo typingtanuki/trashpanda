@@ -88,11 +88,12 @@ async function runSingleTest(
     }
 
     if (response.cause) {
-        if (!context.failedTypes.add(response.cause)) {
+        if (context.failedTypes.has(response.cause)) {
             CliManager.warn(
                 `  ${ansiColors.yellow.bold(method.toUpperCase().padEnd('DELETE'.length, ' '))} ${api} ${response.cause}`,
             );
         }
+        context.failedTypes.add(response.cause);
         handleTestError(failBar, test, response);
         context.success = false;
         context.failedTests++;

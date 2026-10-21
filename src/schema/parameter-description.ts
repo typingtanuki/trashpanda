@@ -5,4 +5,6 @@ export interface ParameterDescription {
   in: string;
   name: string;
   required?: boolean;
+  style?: string;
+  explode?: boolean;
 }
