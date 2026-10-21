@@ -38,7 +38,7 @@ export async function rest(
     };
 
 
-    if (body.value && body.value !== OPTIONAL_BLANK) {
+    if (body.value !== null && body.value !== undefined && body.value !== OPTIONAL_BLANK) {
         config.body = safeStringify(body.value);
     }
 
