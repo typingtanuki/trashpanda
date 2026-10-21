@@ -7,6 +7,7 @@
     "info": "npm-scripts-info",
     "?build": "Build the tool",
     "build": "pnpm run lint && tsc -build",
+    "test": "pnpm build && node --test tests/*.test.cjs",
     "?lint": "Check code",
     "lint": "eslint --max-warnings=1 . -c ./eslint.config.mjs",
     "?trash": "Unleash the trash pandas",

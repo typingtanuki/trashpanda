@@ -15,6 +15,10 @@ export interface RestResponse {
     duration: number;
 }
 
+export function shouldSendBody(value: unknown): boolean {
+    return value !== null && value !== undefined && value !== OPTIONAL_BLANK;
+}
+
 export async function rest(
     baseUrl: string,
     token: string | null,
@@ -38,7 +42,7 @@ export async function rest(
     };
 
 
-    if (body.value !== null && body.value !== undefined && body.value !== OPTIONAL_BLANK) {
+    if (shouldSendBody(body.value)) {
         config.body = safeStringify(body.value);
     }
 
