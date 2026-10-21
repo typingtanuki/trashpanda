@@ -1,9 +1,12 @@
 import { confirm } from '@inquirer/prompts';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { ApiManager } from './api-manager';
 import { Reporter } from './report/reporter';
 import { BarType, CliManager } from './utils/cli-manager';
-import { interactiveConfiguration } from './utils/configurator';
+import { interactiveConfiguration, TrashPandaConfiguration } from './utils/configurator';
+import { FileReporter } from './utils/file-reporter';
 import { shuffle } from './utils/list';
 import { runTestsForApi } from './utils/test-runner';
 
@@ -23,16 +26,28 @@ const logo: string = `
 async function trash(args: string[]): Promise<void> {
   console.log(logo);
 
-  const { config, projectName } = await interactiveConfiguration();
+  const configIndex = args.indexOf('--config');
+  let config: TrashPandaConfiguration;
+  let projectName: string;
+  let apiArgs = args;
+  if (configIndex >= 0) {
+    const configFile = args[configIndex + 1];
+    if (!configFile) throw new Error('--config requires a JSON file path');
+    const configPath = path.resolve(configFile);
+    config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as TrashPandaConfiguration;
+    projectName = path.basename(configPath, path.extname(configPath));
+    FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
+    FileReporter.errorReporter = new FileReporter(`${projectName}-errors`);
+    CliManager.noBars = true;
+    apiArgs = args.filter((_, index) => index !== configIndex && index !== configIndex + 1);
+  } else {
+    ({ config, projectName } = await interactiveConfiguration());
+  }
 
   const apiManager = new ApiManager(config);
-  const apis = await apiManager.scanApis(args);
+  const apis = await apiManager.scanApis(apiArgs);
 
-  const start = await confirm({
-    message: 'Start ?',
-    default: true,
-  });
-  if (!start) {
+  if (configIndex < 0 && !(await confirm({ message: 'Start ?', default: true }))) {
     return;
   }
 
