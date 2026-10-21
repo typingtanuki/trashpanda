@@ -46,7 +46,7 @@ export async function rest(
 
     const url = baseUrl + api.path;
 
-    let retries = 30;
+    let retries = ['GET', 'HEAD', 'OPTIONS'].includes(config.method ?? '') ? 30 : 1;
 
     let response: Response | null = null;
     let lastError: unknown = null;
