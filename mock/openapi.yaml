@@ -43,6 +43,157 @@ paths:
           description: Accepted
         '400':
           description: Invalid value
+  /number/minimum:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: integer
+              minimum: 5
+      responses:
+        '201':
+          description: Accepted
+        '400':
+          description: Below minimum
+  /number/maximum:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: integer
+              maximum: 10
+      responses:
+        '201':
+          description: Accepted
+        '400':
+          description: Above maximum
+  /number/bounds:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: integer
+              minimum: 5
+              maximum: 10
+      responses:
+        '201':
+          description: Accepted
+        '400':
+          description: Outside bounds
+  /string/minimum:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              minLength: 5
+      responses:
+        '201':
+          description: Accepted
+        '400':
+          description: Too short
+  /string/maximum:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              maxLength: 10
+      responses:
+        '201':
+          description: Accepted
+        '400':
+          description: Too long
+  /string/bounds:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              minLength: 2
+              maxLength: 8
+      responses:
+        '201':
+          description: Accepted
+        '400':
+          description: Outside length bounds
+  /parameters/optional:
+    get:
+      parameters:
+        - name: value
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+      responses:
+        '200':
+          description: Optional value is accepted or omitted
+        '400':
+          description: Invalid value
+  /parameters/optional-rejected:
+    get:
+      parameters:
+        - name: value
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+      responses:
+        '200':
+          description: Contract says omitted value is allowed, but mock rejects it
+        '400':
+          description: Deliberate contract violation
+  /parameters/required:
+    get:
+      parameters:
+        - name: value
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+      responses:
+        '200':
+          description: Required value is accepted
+        '400':
+          description: Missing or invalid value
+  /parameters/required-accepted:
+    get:
+      parameters:
+        - name: value
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+      responses:
+        '200':
+          description: Deliberate contract violation when required value is omitted
+        '400':
+          description: Invalid value
+  /undocumented-status:
+    get:
+      responses:
+        '200':
+          description: Mock deliberately returns 202
   /broken:
     get:
       responses:

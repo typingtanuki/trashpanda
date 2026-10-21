@@ -1,4 +1,6 @@
 import { checkValidation } from './check-validation';
+import { OPTIONAL_BLANK } from '../generators/valid-generator';
+import { Series } from '../generators/series';
 import { computeMaxVariations } from '../generators/possible-values';
 import { resolveApiParameters } from '../utils/api';
 import { TrashPandaConfiguration } from '../utils/configurator';
@@ -71,6 +73,43 @@ export function addValidDataTests(
         executor: (token: string) => {
           return checkValidation(successApi, token, true, body, configuration);
         },
+        errors: [],
+      });
+    }
+  }
+
+  for (const parameter of validQueryParameterVariations) {
+    if (parameter.parameter.required === true) continue;
+
+    const omittedParameters = validQueryParameterVariations.map((query) =>
+      query.parameter.name === parameter.parameter.name
+        ? {
+            ...query,
+            values: [{
+              value: OPTIONAL_BLANK,
+              pathOfInterest: query.parameter.name,
+              reasonOfInterest: 'optional parameter omitted',
+              series: Series.ValidCornerCase,
+            }],
+          }
+        : query,
+    );
+    for (const body of validBodies) {
+      const successApi = resolveApiParameters(
+        api,
+        omittedParameters,
+        validPathParameterVariations,
+        0,
+      );
+      if (successApi === null) continue;
+
+      i++;
+      out.push({
+        api: successApi,
+        name: `${i} Optional query parameter ${parameter.parameter.name} omitted`,
+        expectSuccess: true,
+        executor: (token: string) =>
+          checkValidation(successApi, token, true, body, configuration),
         errors: [],
       });
     }

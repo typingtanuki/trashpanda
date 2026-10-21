@@ -5,35 +5,77 @@ function createMockRestServer() {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     const rawBody = Buffer.concat(chunks).toString();
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const send = (status, body) => {
+      response.writeHead(status, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(body));
+    };
 
-    if (request.url === '/health' && request.method === 'GET') {
-      response.writeHead(200, { 'content-type': 'application/json' });
-      response.end('{"status":"ok"}');
+    if (url.pathname === '/health' && request.method === 'GET') {
+      send(200, { status: 'ok' });
       return;
     }
 
-    if (request.method === 'GET' && /^\/items\/\d+/.test(request.url ?? '')) {
-      response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ item: request.url.split('?')[0].split('/').pop(), tags: new URL(request.url, 'http://localhost').searchParams.getAll('tag') }));
+    if (request.method === 'GET' && /^\/items\/\d+$/.test(url.pathname)) {
+      send(200, { item: url.pathname.split('/').pop(), tags: url.searchParams.getAll('tag') });
       return;
     }
 
-    if (request.url === '/numbers' && request.method === 'POST') {
+    const numericBounds = {
+      minimum: (value) => value >= 5,
+      maximum: (value) => value <= 10,
+      bounds: (value) => value >= 5 && value <= 10,
+    };
+    const numberCase = url.pathname.match(/^\/number\/(minimum|maximum|bounds)$/);
+    if (request.method === 'POST' && (numberCase || url.pathname === '/numbers')) {
       const value = JSON.parse(rawBody || 'null');
-      const valid = Number.isInteger(value) && value >= 1 && value <= 10;
-      response.writeHead(valid ? 201 : 400, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ value }));
+      const valid = numberCase
+        ? numericBounds[numberCase[1]](value)
+        : value >= 1 && value <= 10;
+      send(Number.isInteger(value) && valid ? 201 : 400, { value });
       return;
     }
 
-    if (request.url === '/broken' && request.method === 'GET') {
-      response.writeHead(500, { 'content-type': 'application/json' });
-      response.end('{"error":"deliberate test failure"}');
+    const stringBounds = {
+      minimum: (value) => value.length >= 5,
+      maximum: (value) => value.length <= 10,
+      bounds: (value) => value.length >= 2 && value.length <= 8,
+    };
+    const stringCase = url.pathname.match(/^\/string\/(minimum|maximum|bounds)$/);
+    if (request.method === 'POST' && stringCase) {
+      const value = JSON.parse(rawBody || 'null');
+      send(typeof value === 'string' && stringBounds[stringCase[1]](value) ? 201 : 400, { value });
       return;
     }
 
-    response.writeHead(404, { 'content-type': 'application/json' });
-    response.end('{"error":"not found"}');
+    if (request.method === 'GET' && url.pathname.startsWith('/parameters/')) {
+      const mode = url.pathname.split('/').pop();
+      const value = url.searchParams.get('value');
+      const validValue = value !== null && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 10;
+      const valid = mode === 'optional'
+        ? value === null || validValue
+        : mode === 'optional-rejected'
+          ? validValue
+          : mode === 'required'
+            ? validValue
+            : mode === 'required-accepted'
+              ? value === null || validValue
+              : false;
+      send(valid ? 200 : 400, { value });
+      return;
+    }
+
+    if (url.pathname === '/undocumented-status' && request.method === 'GET') {
+      send(202, { status: 'accepted but undocumented' });
+      return;
+    }
+
+    if (url.pathname === '/broken' && request.method === 'GET') {
+      send(500, { error: 'deliberate test failure' });
+      return;
+    }
+
+    send(404, { error: 'not found' });
   });
 }
 

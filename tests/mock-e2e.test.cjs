@@ -44,6 +44,16 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     const shortestItemTest = generatedItemTests
       .filter((test) => test.api.path.includes('tag='))
       .sort((a, b) => a.api.path.length - b.api.path.length)[0];
+    assert.ok(tests['/parameters/required'].get.some((test) =>
+      test.name.includes('Missing required query parameter value'),
+    ));
+    for (const api of [
+      '/number/minimum', '/number/maximum', '/number/bounds',
+      '/string/minimum', '/string/maximum', '/string/bounds',
+    ]) {
+      const method = api.startsWith('/number') || api.startsWith('/string') ? 'post' : 'get';
+      assert.ok(tests[api][method].some((generatedTest) => generatedTest.name.includes('invalid body')));
+    }
     assert.ok(shortestItemTest);
     assert.ok(!shortestItemTest.api.path.includes('{itemId}'));
     assert.ok(shortestItemTest.api.resolvedPathParameters.itemId);
@@ -63,8 +73,21 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       );
     }
 
-    assert.ok(failures > 0, 'the deliberate 500 response should be detected');
-    assert.match(fs.readFileSync('trashpanda-errors.txt', 'utf8'), /Server crash/);
+    assert.ok(failures > 0, 'deliberate contract violations should be detected');
+    const failurePaths = [...new Set(
+      Object.values(tests)
+        .flatMap((methods) => Object.values(methods).flat())
+        .flatMap((generatedTest) => generatedTest.errors.map((error) => error.test.api.rootPath)),
+    )].sort();
+    assert.deepEqual(failurePaths, [
+      '/broken',
+      '/parameters/optional-rejected',
+      '/parameters/required-accepted',
+      '/undocumented-status',
+    ]);
+    const errors = fs.readFileSync('trashpanda-errors.txt', 'utf8');
+    assert.match(errors, /Server crash/);
+    assert.match(errors, /Status 202 is not in API definition/);
     assert.ok(fs.readFileSync('trashpanda-rest.txt', 'utf8').includes('/health'));
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

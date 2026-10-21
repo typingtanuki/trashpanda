@@ -42,6 +42,39 @@ export function addInvalidDataTests(
         validPathParameterVariations,
         j,
       );
+      for (const parameter of validQueryParameterVariations) {
+        if (!parameter.parameter.required) continue;
+
+        const missingQueryParameters = validQueryParameterVariations.map((query) =>
+          query.parameter.name === parameter.parameter.name
+            ? {
+                ...query,
+                values: [{
+                  value: OPTIONAL_BLANK,
+                  pathOfInterest: query.parameter.name,
+                  reasonOfInterest: 'required parameter omitted',
+                  series: Series.InvalidCornerCase,
+                }],
+              }
+            : query,
+        );
+        const missingParameterApi = resolveApiParameters(
+          api,
+          missingQueryParameters,
+          validPathParameterVariations,
+          j,
+        );
+        if (missingParameterApi !== null) {
+          out.push({
+            api: missingParameterApi,
+            name: `${i} Missing required query parameter ${parameter.parameter.name}`,
+            expectSuccess: false,
+            executor: (token: string) =>
+              checkValidation(missingParameterApi, token, false, body, configuration),
+            errors: [],
+          });
+        }
+      }
       const failurePathApi = resolveApiParameters(
         api,
         validQueryParameterVariations,

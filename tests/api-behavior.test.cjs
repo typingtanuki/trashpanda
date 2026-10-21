@@ -127,6 +127,25 @@ test('missing-body cases are produced for falsy valid body values', () => {
   assert.ok(tests.some(({ name }) => name.includes('missing body')));
 });
 
+test('required query parameters get an explicit missing-value test', () => {
+  const { addInvalidDataTests } = require('../dist/tests/invalid-data-tests.js');
+  const queryParameter = {
+    parameter: { name: 'value', required: true },
+    values: [{ value: 1 }],
+  };
+  const parameters = {
+    api: { path: '/required', method: 'get', securityHeaders: [] },
+    validBodies: [{ value: null, reasonOfInterest: 'no body', pathOfInterest: '.', series: 'valid' }],
+    validQueryParameterVariations: [queryParameter],
+    invalidQueryParameterVariations: [queryParameter],
+    validPathParameterVariations: [],
+    invalidPathParameterVariations: [],
+  };
+  const tests = [];
+  addInvalidDataTests(0, tests, parameters, { suites: [] });
+  assert.ok(tests.some(({ name }) => name.includes('Missing required query parameter value')));
+});
+
 test('path substitution is preserved when query parameters are added', () => {
   const api = { path: '/items/{id}', rootPath: '/items/{id}', method: 'GET' };
   const pathParameter = { parameter: { name: 'id' }, values: [{ value: 7 }] };
