@@ -21,11 +21,14 @@ export async function getToken(
     .replaceAll('{password}', configuration.password);
 
   const url = configuration.api + configuration.loginEndpoint;
-  let retries = 30;
+  let retries = 3;
   while (retries > 0) {
     retries--;
     try {
       const response = await fetch(url, config);
+      if (!response.ok && response.status < 500) {
+        throw new Error(`Login failed with HTTP ${response.status}`);
+      }
 
       const payload: { accessToken: string } = await response.json();
       if (payload.accessToken) {
@@ -34,10 +37,13 @@ export async function getToken(
 
       CliManager.error(safeStringify(response, null, 2));
     } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Login failed with HTTP ')) {
+        throw error;
+      }
       CliManager.error(`Error accessing ${url}`);
       CliManager.error(error);
     }
-    await sleep(5000);
+    await sleep(500);
   }
 
   throw new Error('Could not get auth token');
