@@ -44,6 +44,19 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /payload/large:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+      responses:
+        '201':
+          description: Payload of at least 1 KiB accepted
+        '400':
+          description: Payload is too small or not a string
   /methods:
     get:
       responses:

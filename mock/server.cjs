@@ -42,6 +42,13 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/payload/large' && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      const bytes = typeof value === 'string' ? Buffer.byteLength(value) : 0;
+      send(bytes >= 1024 ? 201 : 400, { bytes });
+      return;
+    }
+
     if (url.pathname === '/performance/slow' && request.method === 'GET') {
       await new Promise((resolve) => setTimeout(resolve, 20));
       send(200, { status: 'slow but successful' });

@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -211,6 +211,25 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     );
     assert.equal(methodFailures, 0);
     assert.deepEqual(Object.keys(methodTests['/methods']).sort(), supportedMethods.sort());
+
+    const largeConfiguration = { ...configuration, suites: ['large_payloads'] };
+    const largeManager = new ApiManager(largeConfiguration);
+    const largeInfo = await largeManager.scanApis([]);
+    const largeApi = largeInfo.apis.find((api) => api.path === '/payload/large');
+    const largeTests = largeManager.prepare({ ...largeInfo, apis: [largeApi] });
+    const largePayloadTests = largeTests['/payload/large'].post.filter((generatedTest) =>
+      generatedTest.name.includes('large data'),
+    ).slice(8, 9);
+    assert.equal(largePayloadTests.length, 1);
+    assert.equal(await runTestsForApi(
+      null,
+      null,
+      null,
+      { ...largeTests, '/payload/large': { post: largePayloadTests } },
+      ['post'],
+      '/payload/large',
+      largeConfiguration,
+    ), 0);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     process.chdir(originalCwd);
