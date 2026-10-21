@@ -61,7 +61,11 @@ export async function interactiveConfiguration(): Promise<{
       .trim();
   }
 
-  let configFile = path.join('.', `trashpanda-${projectName}.json`);
+  if (!/^[\w-]+$/.test(projectName)) {
+    throw new Error('Project name may contain only letters, numbers, underscores, and hyphens');
+  }
+
+  const configFile = path.join('.', `trashpanda-${projectName}.json`);
 
   if (fs.existsSync(configFile)) {
     const load = await confirm({
