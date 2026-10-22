@@ -101,6 +101,13 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/payload/xlarge' && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      const bytes = typeof value === 'string' ? Buffer.byteLength(value) : 0;
+      send(bytes >= 1_000_000 ? 201 : 400, { bytes });
+      return;
+    }
+
     if (url.pathname === '/payload/large' && request.method === 'POST') {
       const value = JSON.parse(rawBody);
       const bytes = typeof value === 'string' ? Buffer.byteLength(value) : 0;

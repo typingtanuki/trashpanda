@@ -8,6 +8,7 @@
     "?build": "Build the tool",
     "build": "pnpm run lint && tsc -build",
     "test": "pnpm build && node --test tests/*.test.cjs",
+    "test:xlarge": "pnpm build && TRASHPANDA_XLARGE=1 node --test tests/xlarge-payload-e2e.test.cjs",
     "mock": "node mock/server.cjs",
     "?lint": "Check code",
     "lint": "eslint --max-warnings=1 . -c ./eslint.config.mjs",
