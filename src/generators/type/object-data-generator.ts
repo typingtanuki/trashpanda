@@ -153,6 +153,43 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
                 });
             }
         }
+
+        const additional = properties.parameter.schema?.additionalProperties;
+        const propertyNames = properties.parameter.schema?.propertyNames;
+        if (additional && propertyNames) {
+            const validValues = makeValidValues(
+                {
+                    schema: resolveSchemaStrict(additional, properties.refs),
+                    name: 'value',
+                    in: 'data',
+                    required: true,
+                },
+                properties.config,
+                properties.depth + 1,
+            );
+            if (validValues.length > 0) {
+                const invalidNames = makeInvalidValues(
+                    {
+                        schema: resolveSchemaStrict(propertyNames, properties.refs),
+                        name: 'key',
+                        in: 'data',
+                        required: true,
+                    },
+                    properties.config,
+                    properties.depth + 1,
+                );
+                invalidNames.forEach((invalidName, index) => {
+                    out.push({
+                        value: {
+                            [String(invalidName.value)]: validValues[index % validValues.length].value,
+                        } as V,
+                        pathOfInterest: String(invalidName.value),
+                        reasonOfInterest: `Invalid property name: ${invalidName.reasonOfInterest}`,
+                        series: Series.Invalid,
+                    });
+                });
+            }
+        }
         return out;
     }
 

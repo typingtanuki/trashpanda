@@ -431,12 +431,16 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     const propertyNamesTests = propertyNamesManager.prepare({ ...propertyNamesInfo, apis: [propertyNamesApi] });
     const validPropertyNameTests = propertyNamesTests[propertyNamesPath].post
       .filter((generatedTest) => generatedTest.expectSuccess);
+    const invalidPropertyNameTests = propertyNamesTests[propertyNamesPath].post
+      .filter((generatedTest) => generatedTest.name.includes('invalid body'))
+      .slice(0, 3);
     assert.ok(validPropertyNameTests.length > 0);
+    assert.equal(invalidPropertyNameTests.length, 3);
     assert.equal(await runTestsForApi(
       null,
       null,
       null,
-      { ...propertyNamesTests, [propertyNamesPath]: { post: validPropertyNameTests } },
+      { ...propertyNamesTests, [propertyNamesPath]: { post: [...validPropertyNameTests, ...invalidPropertyNameTests] } },
       ['post'],
       propertyNamesPath,
       propertyNamesConfiguration,
