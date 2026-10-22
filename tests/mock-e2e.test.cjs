@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/payload/xlarge', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean', '/object', '/unknown', '/refs', '/object/property-names'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/payload/xlarge', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean', '/object', '/unknown', '/refs'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -421,8 +421,14 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     ), 0);
 
     const propertyNamesPath = '/object/property-names';
-    const propertyNamesApi = compositionInfo.apis.find((api) => api.path === propertyNamesPath);
-    const propertyNamesTests = compositionManager.prepare({ ...compositionInfo, apis: [propertyNamesApi] });
+    const propertyNamesConfiguration = {
+      ...configuration,
+      swagger: path.resolve(__dirname, '../mock/property-names-openapi.yaml'),
+    };
+    const propertyNamesManager = new ApiManager(propertyNamesConfiguration);
+    const propertyNamesInfo = await propertyNamesManager.scanApis([]);
+    const propertyNamesApi = propertyNamesInfo.apis.find((api) => api.path === propertyNamesPath);
+    const propertyNamesTests = propertyNamesManager.prepare({ ...propertyNamesInfo, apis: [propertyNamesApi] });
     const validPropertyNameTests = propertyNamesTests[propertyNamesPath].post
       .filter((generatedTest) => generatedTest.expectSuccess);
     assert.ok(validPropertyNameTests.length > 0);
@@ -433,7 +439,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       { ...propertyNamesTests, [propertyNamesPath]: { post: validPropertyNameTests } },
       ['post'],
       propertyNamesPath,
-      configuration,
+      propertyNamesConfiguration,
     ), 0);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

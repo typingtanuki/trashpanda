@@ -44,26 +44,6 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
-  /object/property-names:
-    post:
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              propertyNames:
-                type: string
-                enum: [foo, bar]
-              additionalProperties:
-                type: integer
-                minimum: 1
-                maximum: 5
-      responses:
-        '201':
-          description: Generated constrained property names accepted
-        '400':
-          description: Property name or value violates its constraint
   /refs:
     post:
       requestBody:
