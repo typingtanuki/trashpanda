@@ -44,6 +44,35 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /object:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, profile]
+              properties:
+                id:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                profile:
+                  type: object
+                  required: [active]
+                  properties:
+                    active:
+                      type: boolean
+                label:
+                  type: string
+              additionalProperties:
+                type: string
+      responses:
+        '201':
+          description: Valid nested object accepted
+        '400':
+          description: Invalid object rejected
   /boolean:
     post:
       requestBody:

@@ -42,6 +42,18 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/object' && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      const isRecord = (item) => item !== null && typeof item === 'object' && !Array.isArray(item);
+      const valid = isRecord(value) && Number.isInteger(value.id) && value.id >= 1 && value.id <= 5 &&
+        isRecord(value.profile) && typeof value.profile.active === 'boolean' &&
+        (value.label === undefined || typeof value.label === 'string') &&
+        Object.entries(value).every(([key, item]) =>
+          ['id', 'profile', 'label'].includes(key) || typeof item === 'string');
+      send(valid ? 201 : 400, { accepted: valid });
+      return;
+    }
+
     if (url.pathname === '/boolean' && request.method === 'POST') {
       const value = JSON.parse(rawBody);
       const valid = typeof value === 'boolean';
