@@ -44,6 +44,19 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /refs:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReferencedRecord'
+      responses:
+        '201':
+          description: Referenced record accepted
+        '400':
+          description: Referenced record rejected
   /unknown:
     post:
       requestBody:
@@ -573,6 +586,32 @@ paths:
         '200':
           description: Expected success, deliberately returns a server error
 components:
+  schemas:
+    ReferencedRecord:
+      type: object
+      required: [id, detail, items]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 5
+        detail:
+          $ref: '#/components/schemas/ReferencedDetail'
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ReferencedItem'
+    ReferencedDetail:
+      type: object
+      required: [active]
+      properties:
+        active:
+          type: boolean
+    ReferencedItem:
+      type: integer
+      minimum: 1
+      maximum: 5
   securitySchemes:
     bearerAuth:
       type: http

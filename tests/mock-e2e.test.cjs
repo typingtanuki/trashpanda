@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/payload/xlarge', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean', '/object', '/unknown'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/payload/xlarge', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean', '/object', '/unknown', '/refs'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -373,6 +373,24 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       { ...unknownTests, '/unknown': { post: unknownFallbackTests } },
       ['post'],
       '/unknown',
+      configuration,
+    ), 0);
+
+    const refsApi = compositionInfo.apis.find((api) => api.path === '/refs');
+    const refsTests = compositionManager.prepare({ ...compositionInfo, apis: [refsApi] });
+    const validRefsTests = refsTests['/refs'].post.filter((generatedTest) => generatedTest.expectSuccess);
+    const invalidRefsTests = refsTests['/refs'].post
+      .filter((generatedTest) => generatedTest.name.includes('invalid body'))
+      .slice(0, 3);
+    assert.ok(validRefsTests.length > 0);
+    assert.ok(invalidRefsTests.length > 0);
+    assert.equal(await runTestsForApi(
+      null,
+      null,
+      null,
+      { ...refsTests, '/refs': { post: [...validRefsTests, ...invalidRefsTests] } },
+      ['post'],
+      '/refs',
       configuration,
     ), 0);
   } finally {
