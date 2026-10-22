@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/payload/xlarge', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean', '/object'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/payload/xlarge', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean', '/object', '/unknown'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -358,6 +358,21 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       { ...objectTests, '/object': { post: [...validObjectTests, ...invalidObjectTests] } },
       ['post'],
       '/object',
+      configuration,
+    ), 0);
+
+    const unknownApi = compositionInfo.apis.find((api) => api.path === '/unknown');
+    const unknownTests = compositionManager.prepare({ ...compositionInfo, apis: [unknownApi] });
+    const unknownFallbackTests = unknownTests['/unknown'].post
+      .filter((generatedTest) => generatedTest.expectSuccess);
+    assert.ok(unknownFallbackTests.length >= 10);
+    assert.equal(await runTestsForApi(
+      null,
+      null,
+      null,
+      { ...unknownTests, '/unknown': { post: unknownFallbackTests } },
+      ['post'],
+      '/unknown',
       configuration,
     ), 0);
   } finally {

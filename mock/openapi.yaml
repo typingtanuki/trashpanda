@@ -44,6 +44,17 @@ paths:
           description: String accepted
         '400':
           description: Non-string value rejected
+  /unknown:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: unknown
+      responses:
+        '201':
+          description: Unknown JSON value accepted
   /object:
     post:
       requestBody:

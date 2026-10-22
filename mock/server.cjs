@@ -42,6 +42,12 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/unknown' && request.method === 'POST') {
+      const value = JSON.parse(rawBody);
+      send(201, { accepted: true, kind: Array.isArray(value) ? 'array' : typeof value });
+      return;
+    }
+
     if (url.pathname === '/object' && request.method === 'POST') {
       const value = JSON.parse(rawBody);
       const isRecord = (item) => item !== null && typeof item === 'object' && !Array.isArray(item);
