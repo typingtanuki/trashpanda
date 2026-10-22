@@ -76,7 +76,7 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     let failures = 0;
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/payload/xlarge', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean', '/object', '/unknown', '/refs'].includes(api)) continue;
+      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/payload/xlarge', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean', '/object', '/unknown', '/refs', '/object/property-names'].includes(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
@@ -391,6 +391,22 @@ test('generated tests pass valid cases and detect a deliberate server error', as
       { ...refsTests, '/refs': { post: [...validRefsTests, ...invalidRefsTests] } },
       ['post'],
       '/refs',
+      configuration,
+    ), 0);
+
+    const propertyNamesPath = '/object/property-names';
+    const propertyNamesApi = compositionInfo.apis.find((api) => api.path === propertyNamesPath);
+    const propertyNamesTests = compositionManager.prepare({ ...compositionInfo, apis: [propertyNamesApi] });
+    const validPropertyNameTests = propertyNamesTests[propertyNamesPath].post
+      .filter((generatedTest) => generatedTest.expectSuccess);
+    assert.ok(validPropertyNameTests.length > 0);
+    assert.equal(await runTestsForApi(
+      null,
+      null,
+      null,
+      { ...propertyNamesTests, [propertyNamesPath]: { post: validPropertyNameTests } },
+      ['post'],
+      propertyNamesPath,
       configuration,
     ), 0);
   } finally {
