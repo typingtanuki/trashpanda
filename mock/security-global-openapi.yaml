@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: Global Security Mock API
+  version: 1.0.0
+security:
+  - bearerAuth: []
+paths:
+  /login:
+    post:
+      security: []
+      responses:
+        '200':
+          description: Login endpoint is public
+  /private:
+    get:
+      responses:
+        '200':
+          description: Inherits global bearer security
+        '401':
+          description: Unauthorized
+  /security/public:
+    get:
+      security: []
+      responses:
+        '200':
+          description: Operation-level empty security overrides global security
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

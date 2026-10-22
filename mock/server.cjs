@@ -21,6 +21,11 @@ function createMockRestServer() {
       return;
     }
 
+    if (url.pathname === '/security/public' && request.method === 'GET') {
+      send(200, { status: 'public' });
+      return;
+    }
+
     if (url.pathname === '/private' && request.method === 'GET') {
       if (request.headers.authorization !== 'Bearer mock-token') {
         send(401, { error: 'unauthorized' });

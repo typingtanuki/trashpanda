@@ -136,6 +136,32 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     assert.equal(authFailures, 0);
     assert.equal(authTests['/private'].get.length, 7);
 
+    const globalSecurityConfiguration = {
+      ...authConfiguration,
+      swagger: path.resolve(__dirname, '../mock/security-global-openapi.yaml'),
+    };
+    const globalSecurityManager = new ApiManager(globalSecurityConfiguration);
+    const globalSecurityInfo = await globalSecurityManager.scanApis([]);
+    const privateApi = globalSecurityInfo.apis.find((api) => api.path === '/private');
+    const publicApi = globalSecurityInfo.apis.find((api) => api.path === '/security/public');
+    assert.deepEqual(privateApi.securityHeaders, ['Authorization']);
+    assert.deepEqual(publicApi.securityHeaders, []);
+    for (const securityApi of [privateApi, publicApi]) {
+      const securityTests = globalSecurityManager.prepare({
+        ...globalSecurityInfo,
+        apis: [securityApi],
+      });
+      assert.equal(await runTestsForApi(
+        null,
+        null,
+        null,
+        securityTests,
+        ['get'],
+        securityApi.path,
+        globalSecurityConfiguration,
+      ), 0);
+    }
+
     const advancedConfiguration = { ...configuration, suites: ['advanced_strings'] };
     const advancedManager = new ApiManager(advancedConfiguration);
     const advancedInfo = await advancedManager.scanApis([]);
