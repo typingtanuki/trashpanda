@@ -74,9 +74,18 @@ test('generated tests pass valid cases and detect a deliberate server error', as
     assert.ok(selectedItemTests.length > 0);
 
     let failures = 0;
+    const baselineApis = new Set([
+      '/undocumented-status', '/transport/reset',
+      '/string/minimum', '/string/maximum', '/string/bounds',
+      '/status/503', '/status/400', '/status/204',
+      '/parameters/required-accepted', '/parameters/required',
+      '/parameters/optional-rejected', '/parameters/optional',
+      '/numbers', '/number/minimum', '/number/maximum', '/number/bounds',
+      '/methods', '/health', '/broken',
+    ]);
 
     for (const [api, methods] of Object.entries(tests)) {
-      if (['/items/{itemId}', '/login', '/private', '/strings/advanced', '/payload/large', '/payload/xlarge', '/composition/all-of', '/composition/one-of', '/composition/any-of', '/number/decimal', '/formats/base64', '/formats/date-time', '/formats/email', '/formats/password', '/formats/url', '/formats/uuid', '/enum', '/array', '/boolean', '/object', '/unknown', '/refs'].includes(api)) continue;
+      if (!baselineApis.has(api)) continue;
       failures += await runTestsForApi(
         null,
         null,
