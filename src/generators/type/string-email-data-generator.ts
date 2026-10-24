@@ -28,7 +28,7 @@ export class StringEmailDataGenerator implements DataGenerator<string> {
 				series: Series.ValidSpecial,
 			},
 			{
-				value: "longestemailavailable".repeat(3) + "@panda.io",
+				value: `${"longestemailavailable".repeat(3)}@panda.io`,
 				pathOfInterest: parameterName,
 				reasonOfInterest: "Maximum length",
 				series: Series.ValidCornerCase,
@@ -52,7 +52,7 @@ export class StringEmailDataGenerator implements DataGenerator<string> {
 				series: Series.InvalidFormat,
 			},
 			{
-				value: "longereremailavailable".repeat(3) + "@panda.io",
+				value: `${"longereremailavailable".repeat(3)}@panda.io`,
 				pathOfInterest: parameterName,
 				reasonOfInterest: "Too long",
 				series: Series.InvalidCornerCase,

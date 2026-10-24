@@ -32,7 +32,7 @@ export async function getToken(
 
 			const payload: { accessToken: string } = await response.json();
 			if (payload.accessToken) {
-				return "Bearer " + payload.accessToken;
+				return `Bearer ${payload.accessToken}`;
 			}
 
 			CliManager.error(safeStringify(response, null, 2));

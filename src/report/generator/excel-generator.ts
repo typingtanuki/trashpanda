@@ -119,7 +119,7 @@ export class ExcelGenerator extends AbstractGenerator {
 		let shortName: string;
 		let printTitle: boolean = false;
 		if (name.split("/").length > 2) {
-			shortName = name.split("/")[2] + " API";
+			shortName = `${name.split("/")[2]} API`;
 		} else if (name === "/") {
 			shortName = "Root API";
 		} else if (name === "API list") {

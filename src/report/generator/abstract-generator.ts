@@ -36,7 +36,7 @@ export abstract class AbstractGenerator {
 		if (outFile.endsWith(this.extension())) {
 			throw new Error(`Double extension for ${outFile}`);
 		}
-		this.outFile = outFile + "." + this.extension();
+		this.outFile = `${outFile}.${this.extension()}`;
 	}
 
 	protected abstract extension(): string;
@@ -83,12 +83,10 @@ export abstract class AbstractGenerator {
 	formatDuration(duration: number): string {
 		const seconds = Math.floor(duration / 1000);
 		if (duration < 1000) {
-			return String(duration) + "ms";
+			return `${String(duration)}ms`;
 		}
 		if (seconds < 60) {
-			return (
-				String(seconds) + "s " + this.formatDuration(duration - seconds * 1000)
-			);
+			return `${String(seconds)}s ${this.formatDuration(duration - seconds * 1000)}`;
 		}
 
 		const minutes = Math.floor(seconds / 60);

@@ -148,7 +148,7 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
 				out.push({
 					value: buildObject<V>(choices, i),
 					reasonOfInterest: `Invalid ${invalid.reasonOfInterest}`,
-					pathOfInterest: targetName + "." + invalid.pathOfInterest,
+					pathOfInterest: `${targetName}.${invalid.pathOfInterest}`,
 					series: Series.Invalid,
 				});
 			}

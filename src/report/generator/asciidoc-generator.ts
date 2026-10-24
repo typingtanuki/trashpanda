@@ -30,11 +30,11 @@ export class AsciidocGenerator extends AbstractGenerator {
 	}
 
 	linkTo(name: string, anchor: string): string {
-		return "<<" + anchor + ", " + name + ">>";
+		return `<<${anchor}, ${name}>>`;
 	}
 
 	linkFrom(name: string, anchor: string): string {
-		return "[[" + anchor + "]]" + name;
+		return `[[${anchor}]]${name}`;
 	}
 
 	pageBreak(): void {
@@ -44,30 +44,30 @@ export class AsciidocGenerator extends AbstractGenerator {
 	}
 
 	bold(value: string): string {
-		return "*" + value + "*";
+		return `*${value}*`;
 	}
 
 	italic(value: string): string {
-		return "_" + value + "_";
+		return `_${value}_`;
 	}
 
 	monospace(value: string, multi = false, format?: string): string {
 		if (multi) {
 			let header = "source";
 			if (format) {
-				header = header + "," + format;
+				header = `${header},${format}`;
 			}
-			return "\n[" + header + "]\n----\n" + value + "\n----\n";
+			return `\n[${header}]\n----\n${value}\n----\n`;
 		}
-		return "`" + value + "`";
+		return `\`${value}\``;
 	}
 
 	fontColor(value: string, color: HTMLColor): string {
-		return "[" + color + "]#" + value + "#";
+		return `[${color}]#${value}#`;
 	}
 
 	formatSection(name: string, depth: number): void {
-		this.writeLine("=".repeat(depth) + " " + this.escapeCurly(name, true));
+		this.writeLine(`${"=".repeat(depth)} ${this.escapeCurly(name, true)}`);
 		this.writeLine("");
 	}
 
@@ -100,7 +100,7 @@ export class AsciidocGenerator extends AbstractGenerator {
 	}
 
 	startTable(...columns: string[]): void {
-		this.writeLine('[cols="' + columns.join(",") + '"]');
+		this.writeLine(`[cols="${columns.join(",")}"]`);
 		this.writeLine("|===");
 	}
 
@@ -136,14 +136,14 @@ export class AsciidocGenerator extends AbstractGenerator {
 			const height = 960 / 4;
 
 			const filename = cell.value.split(">>>IMAGE:")[1];
-			return out + `a|image::${filename}[,${width},${height}]\r\n`;
+			return `${out}a|image::${filename}[,${width},${height}]\r\n`;
 		} else {
 			if (cell.align) {
 				out = out + cell.align;
 			}
 			if (cell.span) {
 				out = out + String(cell.span);
-				out = out + "+";
+				out = `${out}+`;
 			}
 			if (cell.style) {
 				out = out + cell.style;
@@ -166,6 +166,6 @@ export class AsciidocGenerator extends AbstractGenerator {
 	}
 
 	writeLine(line: string): void {
-		fs.writeSync(this.fd, line + "\r\n");
+		fs.writeSync(this.fd, `${line}\r\n`);
 	}
 }

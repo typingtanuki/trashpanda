@@ -40,7 +40,7 @@ export class AllOfDataGenerator<V> implements DataGenerator<V> {
 			...forPick.map((e) => {
 				return {
 					value: e.value,
-					pathOfInterest: properties.parameter.name + "." + e.pathOfInterest,
+					pathOfInterest: `${properties.parameter.name}.${e.pathOfInterest}`,
 					reasonOfInterest: e.reasonOfInterest,
 					series: e.series,
 				};
@@ -68,7 +68,7 @@ export class AllOfDataGenerator<V> implements DataGenerator<V> {
 				...forPick.map((e) => {
 					return {
 						value: e.value,
-						pathOfInterest: properties.parameter.name + "." + e.pathOfInterest,
+						pathOfInterest: `${properties.parameter.name}.${e.pathOfInterest}`,
 						reasonOfInterest: e.reasonOfInterest,
 						series: e.series,
 					};

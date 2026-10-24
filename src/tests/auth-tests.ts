@@ -95,7 +95,7 @@ export function addAuthTests(
 				executor: (token: string) => {
 					return checkAuthenticated(
 						successApi,
-						token + "zz",
+						`${token}zz`,
 						succeedWhenNoAuth,
 						body,
 						configuration,

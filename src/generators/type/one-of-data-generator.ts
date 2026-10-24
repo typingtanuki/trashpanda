@@ -32,7 +32,7 @@ export class OneOfDataGenerator<V> implements DataGenerator<V> {
 				...forPick.map((e) => {
 					return {
 						value: e.value,
-						pathOfInterest: properties.parameter.name + "." + e.pathOfInterest,
+						pathOfInterest: `${properties.parameter.name}.${e.pathOfInterest}`,
 						reasonOfInterest: e.reasonOfInterest,
 						series: Series.Valid,
 					};
@@ -61,7 +61,7 @@ export class OneOfDataGenerator<V> implements DataGenerator<V> {
 				...forPick.map((e) => {
 					return {
 						value: e.value,
-						pathOfInterest: properties.parameter.name + "." + e.pathOfInterest,
+						pathOfInterest: `${properties.parameter.name}.${e.pathOfInterest}`,
 						reasonOfInterest: e.reasonOfInterest,
 						series: Series.Invalid,
 					};

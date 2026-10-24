@@ -250,7 +250,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
 				if (i === 1) {
 					// Add one bad
 					current.value.push(bad.value);
-					current.pathOfInterest = "[]" + bad.pathOfInterest;
+					current.pathOfInterest = `[]${bad.pathOfInterest}`;
 					current.reasonOfInterest = `Invalid Content: ${bad.reasonOfInterest}`;
 					current.series = bad.series;
 				}

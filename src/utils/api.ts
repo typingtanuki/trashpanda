@@ -82,7 +82,7 @@ export function resolveApiParameters(
 		}
 
 		url = url.replaceAll(
-			"{" + pathParameter.parameter.name + "}",
+			`{${pathParameter.parameter.name}}`,
 			String(value.value),
 		);
 		resolvedPathParameters[pathParameter.parameter.name] = value;

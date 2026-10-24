@@ -140,15 +140,15 @@ export async function rest(
 		duration,
 	};
 	FileReporter.restReporter.append("\n");
-	FileReporter.restReporter.append(api.method.toUpperCase() + " " + url + "\n");
+	FileReporter.restReporter.append(`${api.method.toUpperCase()} ${url}\n`);
 	FileReporter.restReporter.append("HEADERS: \n");
 	FileReporter.restReporter.append(
-		safeStringify(redactHeaders(headers), null, 4) + "\n",
+		`${safeStringify(redactHeaders(headers), null, 4)}\n`,
 	);
 	FileReporter.restReporter.append("BODY: \n");
-	FileReporter.restReporter.append(safeStringify(body, null, 4) + "\n");
+	FileReporter.restReporter.append(`${safeStringify(body, null, 4)}\n`);
 	FileReporter.restReporter.append("RESPONSE: \n");
-	FileReporter.restReporter.append(safeStringify(out, null, 4) + "\n");
+	FileReporter.restReporter.append(`${safeStringify(out, null, 4)}\n`);
 	FileReporter.restReporter.append("\n");
 	return out;
 }

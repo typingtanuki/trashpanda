@@ -213,8 +213,8 @@ export async function interactiveConfiguration(): Promise<{
 		fs.writeFileSync(configFile, safeStringify(response, null, 4));
 	}
 
-	FileReporter.restReporter = new FileReporter(projectName + "-rest");
-	FileReporter.errorReporter = new FileReporter(projectName + "-errors");
+	FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
+	FileReporter.errorReporter = new FileReporter(`${projectName}-errors`);
 
 	return {
 		projectName,

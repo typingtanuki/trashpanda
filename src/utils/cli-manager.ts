@@ -221,7 +221,7 @@ export class CliManager {
 
 	static warn(body: unknown): void {
 		CliManager.doLog(
-			CliManager.time() + " " + colors.yellow.bold("WARN: "),
+			`${CliManager.time()} ${colors.yellow.bold("WARN: ")}`,
 			body,
 		);
 	}
@@ -231,7 +231,7 @@ export class CliManager {
 			console.error(body);
 		}
 		CliManager.doLog(
-			CliManager.time() + " " + colors.red.bold("ERROR: "),
+			`${CliManager.time()} ${colors.red.bold("ERROR: ")}`,
 			body,
 		);
 	}
@@ -240,7 +240,7 @@ export class CliManager {
 		let printer: (message: string) => void = DEFAULT_PRINTER;
 		if (CliManager.bar) {
 			printer = (message: string) => {
-				CliManager.getBar().log(message + "\n");
+				CliManager.getBar().log(`${message}\n`);
 				CliManager.getBar().update();
 			};
 		}

@@ -204,7 +204,7 @@ export class FileReporter {
 				["Status", `${response.status} ${response.statusText}`],
 				["Response", response.responseText],
 				["Response Headers", safeStringify(response.responseHeaders)],
-				["Duration", String(response.duration ?? -1) + "ms"],
+				["Duration", `${String(response.duration ?? -1)}ms`],
 			],
 			{ showGrid: true, firstColumnHeader: true },
 		);
@@ -288,7 +288,7 @@ function formatTrackingMap(
 ): string {
 	return Object.entries(value)
 		.map((entry) => {
-			return entry[0] + ":\n" + formatTrackingValue(entry[1], generator);
+			return `${entry[0]}:\n${formatTrackingValue(entry[1], generator)}`;
 		})
 		.join("\n\n");
 }
