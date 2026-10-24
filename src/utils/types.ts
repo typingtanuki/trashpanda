@@ -16,11 +16,13 @@ export interface ErrorInfo {
   response: ApiResponseDetails;
 }
 
+export type ProtocolTestExecutor = (token: string) => Promise<ApiResponseDetails>;
+
 export interface Test {
   api: Api;
   name: string;
   expectSuccess: boolean;
-  executor: (token: string) => Promise<ApiResponseDetails>;
+  executor: ProtocolTestExecutor;
   errors: ErrorInfo[];
 }
 

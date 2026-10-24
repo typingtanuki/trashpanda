@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { ApiManager, assertBearerSecurity, assertSupportedRequestMediaTypes } = require('../dist/api-manager.js');
-const { redactHeaders, shouldSendBody } = require('../dist/utils/rest.js');
+const { redactHeaders, shouldSendBody, rest } = require('../dist/utils/rest.js');
+const { parseConfiguration } = require('../dist/utils/configurator.js');
 const { runTestsForApi } = require('../dist/utils/test-runner.js');
 const { resolveApiParameters } = require('../dist/utils/api.js');
 const { checkMissingStatus } = require('../dist/utils/status-utils.js');
@@ -11,6 +12,28 @@ const { CliManager } = require('../dist/utils/cli-manager.js');
 test('request bodies preserve falsy JSON values and omit blanks', () => {
   for (const value of [false, 0, '']) assert.equal(shouldSendBody(value), true);
   for (const value of [null, undefined, 'OPTIONAL_BLANK']) assert.equal(shouldSendBody(value), false);
+});
+
+test('configuration validation rejects malformed fields and non-HTTP URLs', () => {
+  const valid = { swagger: 'openapi.yaml', api: 'https://example.com', user: '', password: '', hasAuth: false, loginEndpoint: '', loginPayload: '', skip: [], match: [], suites: [] };
+  assert.deepEqual(parseConfiguration(valid), valid);
+  assert.throws(() => parseConfiguration({ ...valid, skip: 'not-an-array' }));
+  assert.throws(() => parseConfiguration({ ...valid, api: 'file:///etc/passwd' }));
+});
+
+test('oversized response bodies are rejected without buffering the full body', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(10 * 1024 * 1024 + 1));
+    },
+  }));
+  try {
+    const result = await rest('http://localhost', null, { method: 'GET', path: '/items' }, { value: null });
+    assert.match(result.statusText, /exceeds 10 MiB/);
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
 
 test('authorization is redacted in exported request headers', () => {

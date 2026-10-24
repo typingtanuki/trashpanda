@@ -10,6 +10,7 @@ import {
 
 import { FileReporter } from './file-reporter';
 import { safeStringify } from './safe-stringify';
+import { z } from 'zod';
 
 export enum TestSuites {
   statuses = 'statuses',
@@ -18,6 +19,23 @@ export enum TestSuites {
   performance = 'performance',
   side_injection = 'side_injection',
   advanced_strings = 'advanced_strings',
+}
+
+const configurationSchema = z.object({
+  swagger: z.string().min(1),
+  api: z.string().url().refine((value) => ['http:', 'https:'].includes(new URL(value).protocol), 'must use HTTP or HTTPS'),
+  user: z.string(),
+  password: z.string(),
+  hasAuth: z.boolean(),
+  loginEndpoint: z.string(),
+  loginPayload: z.string(),
+  skip: z.array(z.string()),
+  match: z.array(z.string()),
+  suites: z.array(z.nativeEnum(TestSuites)),
+});
+
+export function parseConfiguration(value: unknown): TrashPandaConfiguration {
+  return configurationSchema.parse(value);
 }
 
 export interface TrashPandaConfiguration {
@@ -74,9 +92,7 @@ export async function interactiveConfiguration(): Promise<{
     });
 
     if (load) {
-      defaults = JSON.parse(
-        fs.readFileSync(configFile, 'utf-8'),
-      ) as TrashPandaConfiguration;
+      defaults = parseConfiguration(JSON.parse(fs.readFileSync(configFile, 'utf-8')));
       defaults.suites = defaults.suites || [];
       defaults.skip = defaults.skip || [];
     }

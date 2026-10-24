@@ -48,6 +48,7 @@ export async function rest(
     const config: RequestInit = {
         method: api.method.toUpperCase(),
         headers,
+        signal: AbortSignal.timeout(30_000),
     };
 
 
@@ -95,7 +96,27 @@ export async function rest(
 
     let responseText: string;
     try {
-        responseText = await response.text();
+        const reader = response.body?.getReader();
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        while (reader) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            size += value.byteLength;
+            if (size > 10 * 1024 * 1024) {
+                await reader.cancel();
+                return {
+                    status: -1,
+                    statusText: 'Response exceeds 10 MiB limit',
+                    responseText: 'Response body exceeds 10 MiB limit',
+                    headers: redactHeaders(headers),
+                    responseHeaders,
+                    duration,
+                };
+            }
+            chunks.push(value);
+        }
+        responseText = new TextDecoder().decode(Buffer.concat(chunks));
     } catch (error) {
         return {
             status: -1,

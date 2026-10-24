@@ -5,7 +5,7 @@ import path from 'node:path';
 import { ApiManager } from './api-manager';
 import { Reporter } from './report/reporter';
 import { BarType, CliManager } from './utils/cli-manager';
-import { interactiveConfiguration, TrashPandaConfiguration } from './utils/configurator';
+import { interactiveConfiguration, parseConfiguration, TrashPandaConfiguration } from './utils/configurator';
 import { FileReporter } from './utils/file-reporter';
 import { shuffle } from './utils/list';
 import { runTestsForApi } from './utils/test-runner';
@@ -34,7 +34,7 @@ async function trash(args: string[]): Promise<void> {
     const configFile = args[configIndex + 1];
     if (!configFile) throw new Error('--config requires a JSON file path');
     const configPath = path.resolve(configFile);
-    config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as TrashPandaConfiguration;
+    config = parseConfiguration(JSON.parse(fs.readFileSync(configPath, 'utf8')));
     projectName = path.basename(configPath, path.extname(configPath));
     FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
     FileReporter.errorReporter = new FileReporter(`${projectName}-errors`);

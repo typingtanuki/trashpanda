@@ -10,6 +10,12 @@ The entry point in `src/trashpanda.ts` gathers interactive configuration, asks `
 
 An OpenAPI description is therefore both the discovery input and the source of expected behavior. Incomplete or inaccurate schemas can create misleading checks. Endpoint substring matching is intentionally simple, not a route-expression language.
 
+## Protocol support boundary
+
+The runner consumes generated `Test` cases and calls each case's `ProtocolTestExecutor`, which returns the shared `ApiResponseDetails` result. That executor boundary is the small protocol seam: the runner can schedule and count tests without knowing how a request is encoded or sent. Today, API discovery, case generation, authentication, validation checks, and report commands still assume REST/OpenAPI and HTTP status/body semantics; the executor type alone does not make another protocol supported.
+
+Future support should keep protocol-specific discovery and generation separate while reusing the runner and common result/reporting where their assumptions hold. A GraphQL implementation needs operation/query generation and GraphQL error handling (including errors returned with HTTP 200). A protobuf implementation needs service/method discovery from descriptors, valid and invalid message generation, and gRPC status/metadata handling; it should not force binary messages into REST JSON-body rules. Both should translate their outcomes into the shared result only where the meaning matches, and extend report metadata when protocol details would otherwise be lost. Add protocol selection only when an implementation exists; avoid introducing a registry or generic transport framework in advance.
+
 ## Deliberate edge-case behavior
 
 TrashPanda is intended to probe API behavior, including awkward inputs and repeated interactions, rather than to make every generated request behave like a polished client. Path-parameter values are substituted directly into the route without URL-encoding, so reserved characters can change the resulting route. This is intentional for corner-case testing; changing it to encode every value would hide behavior the API may need to handle.
