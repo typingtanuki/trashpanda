@@ -19,7 +19,7 @@ paths:
                 minimum: 1
                 maximum: 5
       responses:
-        '201':
+        "201":
           description: Generated constrained property names accepted
-        '400':
+        "400":
           description: Property name or value violates its constraint

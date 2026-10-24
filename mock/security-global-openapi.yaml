@@ -9,20 +9,20 @@ paths:
     post:
       security: []
       responses:
-        '200':
+        "200":
           description: Login endpoint is public
   /private:
     get:
       responses:
-        '200':
+        "200":
           description: Inherits global bearer security
-        '401':
+        "401":
           description: Unauthorized
   /security/public:
     get:
       security: []
       responses:
-        '200':
+        "200":
           description: Operation-level empty security overrides global security
 components:
   securitySchemes:

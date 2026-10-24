@@ -1,10 +1,10 @@
-import type { TypeDescription } from './type-description';
+import type { TypeDescription } from "./type-description";
 
 export interface ParameterDescription {
-  schema: TypeDescription;
-  in: string;
-  name: string;
-  required?: boolean;
-  style?: string;
-  explode?: boolean;
+	schema: TypeDescription;
+	in: string;
+	name: string;
+	required?: boolean;
+	style?: string;
+	explode?: boolean;
 }

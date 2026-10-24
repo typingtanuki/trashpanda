@@ -1,7 +1,7 @@
-import type { TrackingValue } from '../possible-values';
+import type { TrackingValue } from "../possible-values";
 
 export function reTrack<T>(
-  entries: TrackingValue<unknown>[],
+	entries: TrackingValue<unknown>[],
 ): TrackingValue<T>[] {
-  return entries as unknown as TrackingValue<T>[];
+	return entries as unknown as TrackingValue<T>[];
 }

@@ -1,3 +1,3 @@
 export interface ReferenceDescription {
-  $ref: string;
+	$ref: string;
 }

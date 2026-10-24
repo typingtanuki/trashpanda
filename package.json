@@ -1,38 +1,38 @@
 {
-  "name": "trashpanda",
-  "version": "1.0.0",
-  "main": "dist/trashpanda.js",
-  "scripts": {
-    "?info": "Display information about the scripts.",
-    "info": "npm-scripts-info",
-    "?build": "Build the tool",
-    "build": "pnpm run lint && tsc -build",
-    "test": "pnpm build && node --test tests/*.test.cjs",
-    "test:xlarge": "pnpm build && TRASHPANDA_XLARGE=1 node --test tests/xlarge-payload-e2e.test.cjs",
-    "mock": "node mock/server.cjs",
-    "?lint": "Check code",
-    "lint": "biome lint . --diagnostic-level=warn --error-on-warnings",
-    "?trash": "Unleash the trash pandas",
-    "trash": "node ./dist/trashpanda.js"
-  },
-  "license": "Commercial",
-  "description": "A random API validation tester",
-  "dependencies": {
-    "@apidevtools/swagger-parser": "^13.1.0",
-    "@inquirer/prompts": "^8.7.4",
-    "ansi-colors": "^4.1.3",
-    "cli-progress": "^3.12.0",
-    "exceljs": "^4.4.0",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@biomejs/biome": "^2.6.2",
-    "@types/cli-progress": "^3.11.6",
-    "@types/node": "^26.6.5",
-    "@typescript/native": "npm:typescript@^7.0.2",
-    "npm-scripts-info": "^0.3.9",
-    "openapi-types": "^12.1.3",
-    "ts-pattern": "^5.9.2",
-    "typescript": "npm:@typescript/typescript6@^6.0.2"
-  }
+	"name": "trashpanda",
+	"version": "1.0.0",
+	"main": "dist/trashpanda.js",
+	"scripts": {
+		"?info": "Display information about the scripts.",
+		"info": "npm-scripts-info",
+		"?build": "Build the tool",
+		"build": "pnpm run lint && tsc -build",
+		"test": "pnpm build && node --test tests/*.test.cjs",
+		"test:xlarge": "pnpm build && TRASHPANDA_XLARGE=1 node --test tests/xlarge-payload-e2e.test.cjs",
+		"mock": "node mock/server.cjs",
+		"?lint": "Check code",
+		"lint": "biome lint . --diagnostic-level=warn --error-on-warnings",
+		"?trash": "Unleash the trash pandas",
+		"trash": "node ./dist/trashpanda.js"
+	},
+	"license": "Commercial",
+	"description": "A random API validation tester",
+	"dependencies": {
+		"@apidevtools/swagger-parser": "^13.1.0",
+		"@inquirer/prompts": "^8.7.4",
+		"ansi-colors": "^4.1.3",
+		"cli-progress": "^3.12.0",
+		"exceljs": "^4.4.0",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.2",
+		"@types/cli-progress": "^3.11.6",
+		"@types/node": "^26.6.5",
+		"@typescript/native": "npm:typescript@^7.0.2",
+		"npm-scripts-info": "^0.3.9",
+		"openapi-types": "^12.1.3",
+		"ts-pattern": "^5.9.2",
+		"typescript": "npm:@typescript/typescript6@^6.0.2"
+	}
 }

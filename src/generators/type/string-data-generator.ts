@@ -1,70 +1,70 @@
-import { TypeType } from '../../schema/type-description';
-import { CliManager } from '../../utils/cli-manager';
-import type { WildType } from '../../utils/data-builder';
-import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
-import type { TrackingValue } from '../possible-values';
-import { invalidStrings } from '../utils/invalid-strings';
-import { validStrings } from '../utils/valid-strings';
+import { TypeType } from "../../schema/type-description";
+import { CliManager } from "../../utils/cli-manager";
+import type { WildType } from "../../utils/data-builder";
+import type { DataGenerator, DataGeneratorProperties } from "../data-generator";
+import type { TrackingValue } from "../possible-values";
+import { invalidStrings } from "../utils/invalid-strings";
+import { validStrings } from "../utils/valid-strings";
 
 export class StringDataGenerator implements DataGenerator<string> {
-  canHandle(properties: DataGeneratorProperties): boolean {
-    return properties.parameter.schema?.type === TypeType.String;
-  }
+	canHandle(properties: DataGeneratorProperties): boolean {
+		return properties.parameter.schema?.type === TypeType.String;
+	}
 
-  makeValid(properties: DataGeneratorProperties): TrackingValue<string>[] {
-    const format = properties.parameter.schema?.format;
-    const minLength = properties.parameter.schema?.minLength;
-    const maxLength = properties.parameter.schema?.maxLength;
+	makeValid(properties: DataGeneratorProperties): TrackingValue<string>[] {
+		const format = properties.parameter.schema?.format;
+		const minLength = properties.parameter.schema?.minLength;
+		const maxLength = properties.parameter.schema?.maxLength;
 
-    const trimmed = format === 'trimmed-string';
+		const trimmed = format === "trimmed-string";
 
-    if (format && format !== 'trimmed-string') {
-      CliManager.log(`Unknown string format: ${format}`);
-      return validStrings(
-        properties.parameter.name,
-        properties.config,
-        minLength,
-        minLength,
-        false,
-        properties.suites,
-      );
-    }
+		if (format && format !== "trimmed-string") {
+			CliManager.log(`Unknown string format: ${format}`);
+			return validStrings(
+				properties.parameter.name,
+				properties.config,
+				minLength,
+				minLength,
+				false,
+				properties.suites,
+			);
+		}
 
-    return validStrings(
-      properties.parameter.name,
-      properties.config,
-      minLength,
-      maxLength,
-      trimmed,
-      properties.suites,
-    );
-  }
+		return validStrings(
+			properties.parameter.name,
+			properties.config,
+			minLength,
+			maxLength,
+			trimmed,
+			properties.suites,
+		);
+	}
 
-  makeInvalid(properties: DataGeneratorProperties): TrackingValue<WildType>[] {
-    const format = properties.parameter.schema?.format;
-    const minLength = properties.parameter.schema?.minLength;
-    const maxLength = properties.parameter.schema?.maxLength;
+	makeInvalid(properties: DataGeneratorProperties): TrackingValue<WildType>[] {
+		const format = properties.parameter.schema?.format;
+		const minLength = properties.parameter.schema?.minLength;
+		const maxLength = properties.parameter.schema?.maxLength;
 
-    const trimmed = format === 'trimmed-string';
+		const trimmed = format === "trimmed-string";
 
-    if (format && format !== 'trimmed-string') {
-      CliManager.log(`Unknown string format: ${format}`);
-      return invalidStrings(
-        properties.parameter.name,
-        properties.config,
-        minLength,
-        maxLength,
-        false,
-        properties.suites,
-      );
-    }
-    return invalidStrings(
-      properties.parameter.name,
-      properties.config,
-      minLength,
-      maxLength,
-      trimmed,
-      properties.suites,
-    );
-  }
+		if (format && format !== "trimmed-string") {
+			CliManager.log(`Unknown string format: ${format}`);
+			return invalidStrings(
+				properties.parameter.name,
+				properties.config,
+				minLength,
+				maxLength,
+				false,
+				properties.suites,
+			);
+		}
+		return invalidStrings(
+			properties.parameter.name,
+			properties.config,
+			minLength,
+			maxLength,
+			trimmed,
+			properties.suites,
+		);
+	}
 }

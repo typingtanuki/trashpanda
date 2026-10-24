@@ -1,5 +1,5 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 /**
  * Make sure the given folder exists
@@ -7,10 +7,10 @@ import * as path from 'node:path';
  * @param folder The path to the folder
  */
 export function ensureFolder(folder: string): void {
-  if (fs.existsSync(folder)) {
-    return;
-  }
-  fs.mkdirSync(folder, { recursive: true });
+	if (fs.existsSync(folder)) {
+		return;
+	}
+	fs.mkdirSync(folder, { recursive: true });
 }
 
 /**
@@ -19,8 +19,8 @@ export function ensureFolder(folder: string): void {
  * @param file The path to the file
  */
 export function ensureFolderForFile(file: string): void {
-  const folder = path.dirname(file);
-  ensureFolder(folder);
+	const folder = path.dirname(file);
+	ensureFolder(folder);
 }
 
 /**
@@ -29,6 +29,6 @@ export function ensureFolderForFile(file: string): void {
  * @param destination The path into which to past
  */
 export function copyFolder(source: string, destination: string): void {
-  ensureFolderForFile(destination);
-  fs.cpSync(source, destination, { recursive: true });
+	ensureFolderForFile(destination);
+	fs.cpSync(source, destination, { recursive: true });
 }

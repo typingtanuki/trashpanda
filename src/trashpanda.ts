@@ -1,14 +1,18 @@
-import { confirm } from '@inquirer/prompts';
-import fs from 'node:fs';
-import path from 'node:path';
+import { confirm } from "@inquirer/prompts";
+import fs from "node:fs";
+import path from "node:path";
 
-import { ApiManager } from './api-manager';
-import { Reporter } from './report/reporter';
-import { BarType, CliManager } from './utils/cli-manager';
-import { interactiveConfiguration, parseConfiguration, type TrashPandaConfiguration } from './utils/configurator';
-import { FileReporter } from './utils/file-reporter';
-import { shuffle } from './utils/list';
-import { runTestsForApi } from './utils/test-runner';
+import { ApiManager } from "./api-manager";
+import { Reporter } from "./report/reporter";
+import { BarType, CliManager } from "./utils/cli-manager";
+import {
+	interactiveConfiguration,
+	parseConfiguration,
+	type TrashPandaConfiguration,
+} from "./utils/configurator";
+import { FileReporter } from "./utils/file-reporter";
+import { shuffle } from "./utils/list";
+import { runTestsForApi } from "./utils/test-runner";
 
 const logo: string = `
     _      _
@@ -24,107 +28,114 @@ const logo: string = `
 `;
 
 async function trash(args: string[]): Promise<void> {
-  console.log(logo);
+	console.log(logo);
 
-  const configIndex = args.indexOf('--config');
-  let config: TrashPandaConfiguration;
-  let projectName: string;
-  let apiArgs = args;
-  if (configIndex >= 0) {
-    const configFile = args[configIndex + 1];
-    if (!configFile) throw new Error('--config requires a JSON file path');
-    const configPath = path.resolve(configFile);
-    config = parseConfiguration(JSON.parse(fs.readFileSync(configPath, 'utf8')));
-    projectName = path.basename(configPath, path.extname(configPath));
-    FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
-    FileReporter.errorReporter = new FileReporter(`${projectName}-errors`);
-    CliManager.noBars = true;
-    apiArgs = args.filter((_, index) => index !== configIndex && index !== configIndex + 1);
-  } else {
-    ({ config, projectName } = await interactiveConfiguration());
-  }
+	const configIndex = args.indexOf("--config");
+	let config: TrashPandaConfiguration;
+	let projectName: string;
+	let apiArgs = args;
+	if (configIndex >= 0) {
+		const configFile = args[configIndex + 1];
+		if (!configFile) throw new Error("--config requires a JSON file path");
+		const configPath = path.resolve(configFile);
+		config = parseConfiguration(
+			JSON.parse(fs.readFileSync(configPath, "utf8")),
+		);
+		projectName = path.basename(configPath, path.extname(configPath));
+		FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
+		FileReporter.errorReporter = new FileReporter(`${projectName}-errors`);
+		CliManager.noBars = true;
+		apiArgs = args.filter(
+			(_, index) => index !== configIndex && index !== configIndex + 1,
+		);
+	} else {
+		({ config, projectName } = await interactiveConfiguration());
+	}
 
-  const apiManager = new ApiManager(config);
-  const apis = await apiManager.scanApis(apiArgs);
+	const apiManager = new ApiManager(config);
+	const apis = await apiManager.scanApis(apiArgs);
 
-  if (configIndex < 0 && !(await confirm({ message: 'Start ?', default: true }))) {
-    return;
-  }
+	if (
+		configIndex < 0 &&
+		!(await confirm({ message: "Start ?", default: true }))
+	) {
+		return;
+	}
 
-  let tokenCreationTime = 0;
+	let tokenCreationTime = 0;
 
-  let allTestsCount = 0;
-  let allFailuresCount = 0;
+	let allTestsCount = 0;
+	let allFailuresCount = 0;
 
-  const apiBar = CliManager.makeBar(apis.apis.length, 'APIs', BarType.COUNT);
-  const testBar = CliManager.makeBar(0, 'Tests', BarType.COUNT);
-  const failBar = CliManager.makeBar(0, 'Failures', BarType.COUNT);
+	const apiBar = CliManager.makeBar(apis.apis.length, "APIs", BarType.COUNT);
+	const testBar = CliManager.makeBar(0, "Tests", BarType.COUNT);
+	const failBar = CliManager.makeBar(0, "Failures", BarType.COUNT);
 
-  try {
-    const apiList = [...apis.apis];
-    shuffle(apiList);
-    for (const api of apiList) {
-      apiBar?.increment();
-      testBar?.ping();
-      failBar?.ping();
+	try {
+		const apiList = [...apis.apis];
+		shuffle(apiList);
+		for (const api of apiList) {
+			apiBar?.increment();
+			testBar?.ping();
+			failBar?.ping();
 
-      if (config.hasAuth && Date.now() - tokenCreationTime > 60 * 1000) {
-        tokenCreationTime = Date.now();
-      }
+			if (config.hasAuth && Date.now() - tokenCreationTime > 60 * 1000) {
+				tokenCreationTime = Date.now();
+			}
 
-      const tests = apiManager.prepare({
-        ...apis,
-        apis: [api],
-      });
+			const tests = apiManager.prepare({
+				...apis,
+				apis: [api],
+			});
 
-      const allTests = Object.values(tests).flatMap((t) =>
-        Object.values(t).flat(),
-      );
-      allTestsCount += allTests.length;
-      testBar?.setTotal(allTestsCount);
-      failBar?.setTotal(allTestsCount);
+			const allTests = Object.values(tests).flatMap((t) =>
+				Object.values(t).flat(),
+			);
+			allTestsCount += allTests.length;
+			testBar?.setTotal(allTestsCount);
+			failBar?.setTotal(allTestsCount);
 
-      const apiNames: string[] = Object.keys(tests);
-      apiNames.sort();
+			const apiNames: string[] = Object.keys(tests);
+			apiNames.sort();
 
-      let hasFailure = false;
-      for (const apiName of apiNames) {
-        const methods: string[] = Object.keys(tests[apiName]);
-        methods.sort();
+			let hasFailure = false;
+			for (const apiName of apiNames) {
+				const methods: string[] = Object.keys(tests[apiName]);
+				methods.sort();
 
-        const testsFailures = await runTestsForApi(
-          apiBar,
-          testBar,
-          failBar,
-          tests,
-          methods,
-          apiName,
-          config,
-        );
-        allFailuresCount += testsFailures;
-        hasFailure = hasFailure || testsFailures > 0;
-      }
+				const testsFailures = await runTestsForApi(
+					apiBar,
+					testBar,
+					failBar,
+					tests,
+					methods,
+					apiName,
+					config,
+				);
+				allFailuresCount += testsFailures;
+				hasFailure = hasFailure || testsFailures > 0;
+			}
 
-      if (hasFailure) {
-        const reporter = new Reporter(projectName, tests);
-        await reporter.makeReport();
-      }
-    }
-  } finally {
-    testBar?.stop();
-    failBar?.stop();
-    apiBar?.stop();
-  }
+			if (hasFailure) {
+				const reporter = new Reporter(projectName, tests);
+				await reporter.makeReport();
+			}
+		}
+	} finally {
+		testBar?.stop();
+		failBar?.stop();
+		apiBar?.stop();
+	}
 
-  CliManager.log(`APIs: ${apis.apis.length}`);
-  CliManager.log(`Tests: ${allTestsCount}`);
-  CliManager.log(`Failures: ${allFailuresCount}`);
-  process.exitCode = allFailuresCount > 0 ? 1 : 0;
+	CliManager.log(`APIs: ${apis.apis.length}`);
+	CliManager.log(`Tests: ${allTestsCount}`);
+	CliManager.log(`Failures: ${allFailuresCount}`);
+	process.exitCode = allFailuresCount > 0 ? 1 : 0;
 }
 
 const args = process.argv.slice(2);
 
 trash(args).catch((error) => {
-  CliManager.error(error);
-  process.exitCode = 1;
+	CliManager.error(error);
+	process.exitCode = 1;
 });

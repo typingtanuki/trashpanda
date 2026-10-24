@@ -1,75 +1,75 @@
-import { TypeFormat, TypeType } from '../../schema/type-description';
+import { TypeFormat, TypeType } from "../../schema/type-description";
 import {
-  filterMinMaxLength,
-  unfilterMinMaxLength,
-} from '../../utils/data-builder';
-import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
-import type { TrackingValue } from '../possible-values';
-import { Series } from '../series';
+	filterMinMaxLength,
+	unfilterMinMaxLength,
+} from "../../utils/data-builder";
+import type { DataGenerator, DataGeneratorProperties } from "../data-generator";
+import type { TrackingValue } from "../possible-values";
+import { Series } from "../series";
 
 export class StringPasswordDataGenerator implements DataGenerator<string> {
-  canHandle(properties: DataGeneratorProperties): boolean {
-    const format = properties.parameter.schema?.format;
-    return (
-      properties.parameter.schema?.type === TypeType.String &&
-      format === TypeFormat.Password
-    );
-  }
+	canHandle(properties: DataGeneratorProperties): boolean {
+		const format = properties.parameter.schema?.format;
+		return (
+			properties.parameter.schema?.type === TypeType.String &&
+			format === TypeFormat.Password
+		);
+	}
 
-  makeValid(properties: DataGeneratorProperties): TrackingValue<string>[] {
-    const minLength = properties.parameter.schema?.minLength;
-    const maxLength = properties.parameter.schema?.maxLength;
+	makeValid(properties: DataGeneratorProperties): TrackingValue<string>[] {
+		const minLength = properties.parameter.schema?.minLength;
+		const maxLength = properties.parameter.schema?.maxLength;
 
-    return filterMinMaxLength(
-      [
-        {
-          value: 'ABabcd1234$=!',
-          pathOfInterest: properties.parameter.name,
-          reasonOfInterest: '',
-          series: Series.Valid,
-        },
-      ],
-      minLength,
-      maxLength,
-      true,
-    );
-  }
+		return filterMinMaxLength(
+			[
+				{
+					value: "ABabcd1234$=!",
+					pathOfInterest: properties.parameter.name,
+					reasonOfInterest: "",
+					series: Series.Valid,
+				},
+			],
+			minLength,
+			maxLength,
+			true,
+		);
+	}
 
-  makeInvalid(properties: DataGeneratorProperties): TrackingValue<unknown>[] {
-    const minLength = properties.parameter.schema?.minLength;
-    const maxLength = properties.parameter.schema?.maxLength;
+	makeInvalid(properties: DataGeneratorProperties): TrackingValue<unknown>[] {
+		const minLength = properties.parameter.schema?.minLength;
+		const maxLength = properties.parameter.schema?.maxLength;
 
-    const parameterName = properties.parameter.name;
-    return unfilterMinMaxLength(
-      [
-        {
-          value: 12,
-          pathOfInterest: parameterName,
-          reasonOfInterest: 'Number',
-          series: Series.WrongType,
-        },
-        {
-          value: true,
-          pathOfInterest: parameterName,
-          reasonOfInterest: 'Boolean',
-          series: Series.WrongType,
-        },
-        {
-          value: '',
-          pathOfInterest: parameterName,
-          reasonOfInterest: 'Blank',
-          series: Series.InvalidCornerCase,
-        },
-        {
-          value: 'a',
-          pathOfInterest: parameterName,
-          reasonOfInterest: 'Single letter',
-          series: Series.InvalidCornerCase,
-        },
-      ],
-      minLength,
-      maxLength,
-      true,
-    );
-  }
+		const parameterName = properties.parameter.name;
+		return unfilterMinMaxLength(
+			[
+				{
+					value: 12,
+					pathOfInterest: parameterName,
+					reasonOfInterest: "Number",
+					series: Series.WrongType,
+				},
+				{
+					value: true,
+					pathOfInterest: parameterName,
+					reasonOfInterest: "Boolean",
+					series: Series.WrongType,
+				},
+				{
+					value: "",
+					pathOfInterest: parameterName,
+					reasonOfInterest: "Blank",
+					series: Series.InvalidCornerCase,
+				},
+				{
+					value: "a",
+					pathOfInterest: parameterName,
+					reasonOfInterest: "Single letter",
+					series: Series.InvalidCornerCase,
+				},
+			],
+			minLength,
+			maxLength,
+			true,
+		);
+	}
 }

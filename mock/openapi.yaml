@@ -18,18 +18,18 @@ paths:
                 password:
                   type: string
       responses:
-        '200':
+        "200":
           description: Login successful
-        '401':
+        "401":
           description: Invalid credentials
   /private:
     get:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: Authenticated
-        '401':
+        "401":
           description: Missing or invalid token
   /strings/advanced:
     post:
@@ -40,9 +40,9 @@ paths:
             schema:
               type: string
       responses:
-        '201':
+        "201":
           description: String accepted
-        '400':
+        "400":
           description: Non-string value rejected
   /refs:
     post:
@@ -51,11 +51,11 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReferencedRecord'
+              $ref: "#/components/schemas/ReferencedRecord"
       responses:
-        '201':
+        "201":
           description: Referenced record accepted
-        '400':
+        "400":
           description: Referenced record rejected
   /unknown:
     post:
@@ -66,7 +66,7 @@ paths:
             schema:
               type: unknown
       responses:
-        '201':
+        "201":
           description: Unknown JSON value accepted
   /object:
     post:
@@ -93,9 +93,9 @@ paths:
               additionalProperties:
                 type: string
       responses:
-        '201':
+        "201":
           description: Valid nested object accepted
-        '400':
+        "400":
           description: Invalid object rejected
   /boolean:
     post:
@@ -106,9 +106,9 @@ paths:
             schema:
               type: boolean
       responses:
-        '201':
+        "201":
           description: Boolean body accepted
-        '400':
+        "400":
           description: Non-boolean body rejected
   /array:
     post:
@@ -125,9 +125,9 @@ paths:
                 minimum: 1
                 maximum: 3
       responses:
-        '201':
+        "201":
           description: Bounded integer array accepted
-        '400':
+        "400":
           description: Array violates item or length bounds
   /enum:
     post:
@@ -139,9 +139,9 @@ paths:
               type: string
               enum: [red, blue]
       responses:
-        '201':
+        "201":
           description: Enumerated value accepted
-        '400':
+        "400":
           description: Value is not in the enum
   /formats/base64:
     post:
@@ -153,9 +153,9 @@ paths:
               type: string
               format: base64
       responses:
-        '201':
+        "201":
           description: Base64 string accepted
-        '400':
+        "400":
           description: Invalid base64 value
   /formats/date-time:
     post:
@@ -167,9 +167,9 @@ paths:
               type: string
               format: date-time
       responses:
-        '201':
+        "201":
           description: Date-time accepted
-        '400':
+        "400":
           description: Invalid date-time
   /formats/email:
     post:
@@ -181,9 +181,9 @@ paths:
               type: string
               format: email
       responses:
-        '201':
+        "201":
           description: Email accepted
-        '400':
+        "400":
           description: Invalid email
   /formats/password:
     post:
@@ -195,9 +195,9 @@ paths:
               type: string
               format: password
       responses:
-        '201':
+        "201":
           description: Password accepted
-        '400':
+        "400":
           description: Invalid password value
   /formats/url:
     post:
@@ -209,9 +209,9 @@ paths:
               type: string
               format: url
       responses:
-        '201':
+        "201":
           description: URL accepted
-        '400':
+        "400":
           description: Invalid URL
   /formats/uuid:
     post:
@@ -223,9 +223,9 @@ paths:
               type: string
               format: uuid
       responses:
-        '201':
+        "201":
           description: UUID accepted
-        '400':
+        "400":
           description: Invalid UUID
   /composition/all-of:
     post:
@@ -246,9 +246,9 @@ paths:
                       type: string
                       minLength: 1
       responses:
-        '201':
+        "201":
           description: Composed object accepted
-        '400':
+        "400":
           description: Not an object
   /composition/one-of:
     post:
@@ -267,9 +267,9 @@ paths:
                     count:
                       type: integer
       responses:
-        '201':
+        "201":
           description: OneOf object accepted
-        '400':
+        "400":
           description: Not an object
   /composition/any-of:
     post:
@@ -288,9 +288,9 @@ paths:
                     count:
                       type: integer
       responses:
-        '201':
+        "201":
           description: AnyOf object accepted
-        '400':
+        "400":
           description: Not an object
   /payload/xlarge:
     post:
@@ -302,9 +302,9 @@ paths:
               type: string
               minLength: 1000000
       responses:
-        '201':
+        "201":
           description: Payload of at least one megabyte accepted
-        '400':
+        "400":
           description: Payload is below the required size
   /payload/large:
     post:
@@ -315,69 +315,69 @@ paths:
             schema:
               type: string
       responses:
-        '201':
+        "201":
           description: Payload of at least 1 KiB accepted
-        '400':
+        "400":
           description: Payload is too small or not a string
   /methods:
     get:
       responses:
-        '200':
+        "200":
           description: GET supported
     put:
       responses:
-        '200':
+        "200":
           description: PUT supported
     post:
       responses:
-        '200':
+        "200":
           description: POST supported
     delete:
       responses:
-        '200':
+        "200":
           description: DELETE supported
     options:
       responses:
-        '200':
+        "200":
           description: OPTIONS supported
     head:
       responses:
-        '200':
+        "200":
           description: HEAD supported
     patch:
       responses:
-        '200':
+        "200":
           description: PATCH supported
   /performance/slow:
     get:
       x-duration: 1
       responses:
-        '200':
+        "200":
           description: Deliberately slower than the one millisecond budget
   /transport/reset:
     get:
       responses:
-        '200':
+        "200":
           description: Deliberately terminated connection
   /status/204:
     get:
       responses:
-        '204':
+        "204":
           description: No content
   /status/400:
     get:
       responses:
-        '400':
+        "400":
           description: Documented client error
   /status/503:
     get:
       responses:
-        '503':
+        "503":
           description: Documented service error
   /health:
     get:
       responses:
-        '2XX':
+        "2XX":
           description: Healthy
   /items/{itemId}:
     parameters:
@@ -397,7 +397,7 @@ paths:
             items:
               type: string
       responses:
-        '2XX':
+        "2XX":
           description: Item found
   /numbers:
     post:
@@ -410,9 +410,9 @@ paths:
               minimum: 1
               maximum: 10
       responses:
-        '201':
+        "201":
           description: Accepted
-        '400':
+        "400":
           description: Invalid value
   /number/decimal:
     post:
@@ -425,9 +425,9 @@ paths:
               minimum: -2
               maximum: 2
       responses:
-        '201':
+        "201":
           description: Finite number in bounds
-        '400':
+        "400":
           description: Not a bounded number
   /number/minimum:
     post:
@@ -439,9 +439,9 @@ paths:
               type: integer
               minimum: 5
       responses:
-        '201':
+        "201":
           description: Accepted
-        '400':
+        "400":
           description: Below minimum
   /number/maximum:
     post:
@@ -453,9 +453,9 @@ paths:
               type: integer
               maximum: 10
       responses:
-        '201':
+        "201":
           description: Accepted
-        '400':
+        "400":
           description: Above maximum
   /number/bounds:
     post:
@@ -468,9 +468,9 @@ paths:
               minimum: 5
               maximum: 10
       responses:
-        '201':
+        "201":
           description: Accepted
-        '400':
+        "400":
           description: Outside bounds
   /string/minimum:
     post:
@@ -482,9 +482,9 @@ paths:
               type: string
               minLength: 5
       responses:
-        '201':
+        "201":
           description: Accepted
-        '400':
+        "400":
           description: Too short
   /string/maximum:
     post:
@@ -496,9 +496,9 @@ paths:
               type: string
               maxLength: 10
       responses:
-        '201':
+        "201":
           description: Accepted
-        '400':
+        "400":
           description: Too long
   /string/bounds:
     post:
@@ -511,9 +511,9 @@ paths:
               minLength: 2
               maxLength: 8
       responses:
-        '201':
+        "201":
           description: Accepted
-        '400':
+        "400":
           description: Outside length bounds
   /parameters/optional:
     get:
@@ -526,9 +526,9 @@ paths:
             minimum: 1
             maximum: 10
       responses:
-        '200':
+        "200":
           description: Optional value is accepted or omitted
-        '400':
+        "400":
           description: Invalid value
   /parameters/optional-rejected:
     get:
@@ -541,9 +541,9 @@ paths:
             minimum: 1
             maximum: 10
       responses:
-        '200':
+        "200":
           description: Contract says omitted value is allowed, but mock rejects it
-        '400':
+        "400":
           description: Deliberate contract violation
   /parameters/required:
     get:
@@ -556,9 +556,9 @@ paths:
             minimum: 1
             maximum: 10
       responses:
-        '200':
+        "200":
           description: Required value is accepted
-        '400':
+        "400":
           description: Missing or invalid value
   /parameters/required-accepted:
     get:
@@ -571,19 +571,19 @@ paths:
             minimum: 1
             maximum: 10
       responses:
-        '200':
+        "200":
           description: Deliberate contract violation when required value is omitted
-        '400':
+        "400":
           description: Invalid value
   /undocumented-status:
     get:
       responses:
-        '200':
+        "200":
           description: Mock deliberately returns 202
   /broken:
     get:
       responses:
-        '200':
+        "200":
           description: Expected success, deliberately returns a server error
 components:
   schemas:
@@ -596,12 +596,12 @@ components:
           minimum: 1
           maximum: 5
         detail:
-          $ref: '#/components/schemas/ReferencedDetail'
+          $ref: "#/components/schemas/ReferencedDetail"
         items:
           type: array
           minItems: 1
           items:
-            $ref: '#/components/schemas/ReferencedItem'
+            $ref: "#/components/schemas/ReferencedItem"
     ReferencedDetail:
       type: object
       required: [active]

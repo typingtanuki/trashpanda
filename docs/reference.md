@@ -2,14 +2,14 @@
 
 ## Commands
 
-| Command | Behavior |
-|---|---|
-| `pnpm install` | Install dependencies. |
-| `pnpm build` | Run lint, then compile TypeScript with the project build configuration. |
-| `pnpm lint` | Run Biome's recommended lint rules; warnings fail the check. |
-| `pnpm trash` | Run the built CLI (`dist/trashpanda.js`). |
-| `pnpm test` | Build and run unit plus mock-server integration tests. |
-| `pnpm mock` | Start the local mock API on `127.0.0.1:4317` (override with `PORT`). |
+| Command        | Behavior                                                                |
+| -------------- | ----------------------------------------------------------------------- |
+| `pnpm install` | Install dependencies.                                                   |
+| `pnpm build`   | Run lint, then compile TypeScript with the project build configuration. |
+| `pnpm lint`    | Run Biome's recommended lint rules; warnings fail the check.            |
+| `pnpm trash`   | Run the built CLI (`dist/trashpanda.js`).                               |
+| `pnpm test`    | Build and run unit plus mock-server integration tests.                  |
+| `pnpm mock`    | Start the local mock API on `127.0.0.1:4317` (override with `PORT`).    |
 
 The CLI is interactive. Additional positional arguments are endpoint-path substring filters.
 
@@ -17,16 +17,16 @@ The CLI is interactive. Additional positional arguments are endpoint-path substr
 
 Configuration is prompted interactively and optionally saved as `trashpanda-<project>.json` in the current directory.
 
-| Field | Meaning |
-|---|---|
-| `swagger` | OpenAPI/Swagger source, local path or URL. |
-| `api` | Base URL of the API under test. |
-| `hasAuth` | Whether to obtain and use an authentication token. |
-| `user`, `password` | Login credentials. Blank password input reuses a saved value. |
-| `loginEndpoint`, `loginPayload` | Login request endpoint and payload. |
-| `skip` | Endpoint substrings to exclude. |
-| `match` | When nonempty, endpoint substrings to include. |
-| `suites` | Selected test-suite identifiers. |
+| Field                           | Meaning                                                       |
+| ------------------------------- | ------------------------------------------------------------- |
+| `swagger`                       | OpenAPI/Swagger source, local path or URL.                    |
+| `api`                           | Base URL of the API under test.                               |
+| `hasAuth`                       | Whether to obtain and use an authentication token.            |
+| `user`, `password`              | Login credentials. Blank password input reuses a saved value. |
+| `loginEndpoint`, `loginPayload` | Login request endpoint and payload.                           |
+| `skip`                          | Endpoint substrings to exclude.                               |
+| `match`                         | When nonempty, endpoint substrings to include.                |
+| `suites`                        | Selected test-suite identifiers.                              |
 
 The persisted JSON is not an encrypted secret store. Do not commit it or share it without redaction.
 
