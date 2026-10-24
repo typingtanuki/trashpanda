@@ -3,8 +3,8 @@ import {
   filterMinMaxLength,
   unfilterMinMaxLength,
 } from '../../utils/data-builder';
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
-import { TrackingValue } from '../possible-values';
+import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import type { TrackingValue } from '../possible-values';
 import { Series } from '../series';
 
 export class StringUrlDataGenerator implements DataGenerator<string> {
@@ -27,7 +27,6 @@ export class StringUrlDataGenerator implements DataGenerator<string> {
         'example.com',
         'www.example.com',
         'a.b.example.com',
-        // eslint-disable-next-line sonarjs/no-hardcoded-ip
         '172.0.0.1',
         '[::12]',
       ]) {

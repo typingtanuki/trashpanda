@@ -1,10 +1,10 @@
-import { TestSuites } from '../../utils/configurator';
-import { unfilterMinMaxLength, WildType } from '../../utils/data-builder';
+import type { TestSuites } from '../../utils/configurator';
+import { unfilterMinMaxLength, type WildType } from '../../utils/data-builder';
 import {
-  GeneratorConfiguration,
+  type GeneratorConfiguration,
   ParameterLocation,
 } from '../generator-configuration';
-import { TrackingValue } from '../possible-values';
+import type { TrackingValue } from '../possible-values';
 import { Series } from '../series';
 import { allStrings } from './strings/all-strings';
 import { BLANK_CHARS_BASIC } from './valid-strings';

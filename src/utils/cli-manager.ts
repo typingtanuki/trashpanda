@@ -1,5 +1,5 @@
 import * as colors from 'ansi-colors';
-import { Bar as CliBar, MultiBar, Presets } from 'cli-progress';
+import { type Bar as CliBar, MultiBar, Presets } from 'cli-progress';
 
 import { safeStringify } from './safe-stringify';
 
@@ -201,7 +201,6 @@ export class CliManager {
     '{bar}',
   )} | {message} | {percentage}% - {duration_formatted} | {valueFile}/{totalFile}`;
 
-  // eslint-disable-next-line sonarjs/public-static-readonly
   public static noBars: boolean = false;
   private static bar: MultiBar | null = null;
 
@@ -308,7 +307,7 @@ function fileSize(bytes: number): string {
 
   const i = Math.floor(Math.log(bytes) / Math.log(k));
 
-  return `${Number.parseFloat((bytes / Math.pow(k, i)).toFixed(3))} ${sizes[i]}`;
+  return `${Number.parseFloat((bytes / k ** i).toFixed(3))} ${sizes[i]}`;
 }
 
 function pad(value: number, pad: string, length: number): string {

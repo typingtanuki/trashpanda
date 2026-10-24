@@ -1,9 +1,9 @@
 import ansiColors from 'ansi-colors';
 
-import {Bar, CliManager} from './cli-manager';
-import {TrashPandaConfiguration} from './configurator';
+import {type Bar, CliManager} from './cli-manager';
+import type {TrashPandaConfiguration} from './configurator';
 import {getToken} from './rest-token';
-import {ApiResponseDetails, Test, TestsForApi} from './types';
+import type {ApiResponseDetails, Test, TestsForApi} from './types';
 
 export async function runTestsForApi(
     apiBar: Bar | null,
@@ -45,7 +45,7 @@ export async function runTestsForApi(
             await runSingleTest(failBar, test, api, method, context);
         }
 
-        let isSlow = context.slowestApi > 3000;
+        const isSlow = context.slowestApi > 3000;
 
         let prefix = ansiColors.green.bold('✓');
         if (!context.success) {

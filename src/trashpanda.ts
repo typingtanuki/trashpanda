@@ -5,7 +5,7 @@ import path from 'node:path';
 import { ApiManager } from './api-manager';
 import { Reporter } from './report/reporter';
 import { BarType, CliManager } from './utils/cli-manager';
-import { interactiveConfiguration, parseConfiguration, TrashPandaConfiguration } from './utils/configurator';
+import { interactiveConfiguration, parseConfiguration, type TrashPandaConfiguration } from './utils/configurator';
 import { FileReporter } from './utils/file-reporter';
 import { shuffle } from './utils/list';
 import { runTestsForApi } from './utils/test-runner';
@@ -84,7 +84,7 @@ async function trash(args: string[]): Promise<void> {
       testBar?.setTotal(allTestsCount);
       failBar?.setTotal(allTestsCount);
 
-      let apiNames: string[] = Object.keys(tests);
+      const apiNames: string[] = Object.keys(tests);
       apiNames.sort();
 
       let hasFailure = false;

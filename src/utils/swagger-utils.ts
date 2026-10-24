@@ -1,6 +1,6 @@
-import { ReferenceDescription } from '../schema/reference-description';
-import { References } from '../schema/references';
-import {
+import type { ReferenceDescription } from '../schema/reference-description';
+import type { References } from '../schema/references';
+import type {
   TypeDescription,
   TypeFormat,
   TypeType,

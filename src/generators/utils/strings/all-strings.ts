@@ -8,8 +8,8 @@ import { stringsSpecialFiles } from './strings-special-files';
 import { stringsSqlInjection } from './strings-sql-injection';
 import { stringsSymbols } from './strings-symbols';
 import { stringsUnicode } from './strings-unicode';
-import { TestSuites } from '../../../utils/configurator';
-import { TrackingValue } from '../../possible-values';
+import type { TestSuites } from '../../../utils/configurator';
+import type { TrackingValue } from '../../possible-values';
 import { Series } from '../../series';
 
 export function allStrings(

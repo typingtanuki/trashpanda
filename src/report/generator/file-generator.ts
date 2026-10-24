@@ -1,4 +1,4 @@
-import { AbstractGenerator, HTMLColor, TableCell } from './abstract-generator';
+import type { AbstractGenerator, HTMLColor, TableCell } from './abstract-generator';
 
 export abstract class FileGenerator {
   protected constructor(private readonly generator: AbstractGenerator) {}

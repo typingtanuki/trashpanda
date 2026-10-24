@@ -1,14 +1,14 @@
-import { ReferenceDescription } from '../../schema/reference-description';
-import { References } from '../../schema/references';
-import {
+import type { ReferenceDescription } from '../../schema/reference-description';
+import type { References } from '../../schema/references';
+import type {
   TypeDescription,
   TypeFormat,
   TypeType,
 } from '../../schema/type-description';
 import { resolveSchemaStrict } from '../../utils/swagger-utils';
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { makeInvalidValues } from '../invalid-generator';
-import { TrackingValue } from '../possible-values';
+import type { TrackingValue } from '../possible-values';
 import { makeValidValues } from '../valid-generator';
 
 /**
@@ -128,7 +128,7 @@ function findValue<T, U = T[keyof T]>(
   key: keyof T,
   entries: T[],
 ): U | undefined {
-  let out: U | undefined = undefined;
+  let out: U | undefined ;
   for (const entry of entries) {
     const found = entry[key] as U;
     if (out === undefined) {
@@ -143,7 +143,7 @@ function findValue<T, U = T[keyof T]>(
 }
 
 function findMinValue<T>(key: keyof T, entries: T[]): number | undefined {
-  let out: number | undefined = undefined;
+  let out: number | undefined ;
   for (const entry of entries) {
     const found = entry[key] as number;
     if (out === undefined || out > found) {
@@ -154,7 +154,7 @@ function findMinValue<T>(key: keyof T, entries: T[]): number | undefined {
 }
 
 function findMaxValue<T>(key: keyof T, entries: T[]): number | undefined {
-  let out: number | undefined = undefined;
+  let out: number | undefined ;
   for (const entry of entries) {
     const found = entry[key] as number;
     if (out === undefined || out < found) {

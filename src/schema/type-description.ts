@@ -1,4 +1,4 @@
-import { ReferenceDescription } from './reference-description';
+import type { ReferenceDescription } from './reference-description';
 
 export enum TypeType {
   Array = 'array',

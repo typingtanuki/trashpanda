@@ -1,8 +1,8 @@
 import { TypeType } from '../../schema/type-description';
 import { CliManager } from '../../utils/cli-manager';
-import { WildType } from '../../utils/data-builder';
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
-import { TrackingValue } from '../possible-values';
+import type { WildType } from '../../utils/data-builder';
+import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import type { TrackingValue } from '../possible-values';
 import { invalidStrings } from '../utils/invalid-strings';
 import { validStrings } from '../utils/valid-strings';
 

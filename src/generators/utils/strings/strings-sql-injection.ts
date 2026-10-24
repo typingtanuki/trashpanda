@@ -1,4 +1,4 @@
-import { TrackingValue } from '../../possible-values';
+import type { TrackingValue } from '../../possible-values';
 import { Series } from '../../series';
 
 export function stringsSqlInjection(

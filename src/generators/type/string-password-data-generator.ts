@@ -3,8 +3,8 @@ import {
   filterMinMaxLength,
   unfilterMinMaxLength,
 } from '../../utils/data-builder';
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
-import { TrackingValue } from '../possible-values';
+import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import type { TrackingValue } from '../possible-values';
 import { Series } from '../series';
 
 export class StringPasswordDataGenerator implements DataGenerator<string> {

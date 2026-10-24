@@ -1,9 +1,9 @@
 import {match, P} from 'ts-pattern';
 
-import {TrackingValue} from '../generators/possible-values';
-import {Api} from '../utils/api';
-import {TrashPandaConfiguration} from '../utils/configurator';
-import {rest, RestResponse} from '../utils/rest';
+import type {TrackingValue} from '../generators/possible-values';
+import type {Api} from '../utils/api';
+import type {TrashPandaConfiguration} from '../utils/configurator';
+import {rest, type RestResponse} from '../utils/rest';
 import {safeStringify} from '../utils/safe-stringify';
 import {
     checkMissingStatus,
@@ -11,7 +11,7 @@ import {
     isSuccess,
     isValidation,
 } from '../utils/status-utils';
-import {ApiResponseDetails} from '../utils/types';
+import type {ApiResponseDetails} from '../utils/types';
 import {errorReporter} from "./check-validation";
 import {PerformanceChecker} from "./performance-checker";
 

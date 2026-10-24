@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { AbstractGenerator, HTMLColor, TableCell } from './abstract-generator';
+import { AbstractGenerator, type HTMLColor, type TableCell } from './abstract-generator';
 import { ensureFolderForFile } from '../../utils/fs';
 
 export class AsciidocGenerator extends AbstractGenerator {

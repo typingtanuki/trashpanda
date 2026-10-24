@@ -1,7 +1,7 @@
 import { TestSuites } from '../../utils/configurator';
 import { filterMinMax } from '../../utils/data-builder';
-import { GeneratorConfiguration } from '../generator-configuration';
-import { TrackingValue } from '../possible-values';
+import type { GeneratorConfiguration } from '../generator-configuration';
+import type { TrackingValue } from '../possible-values';
 import { Series } from '../series';
 
 export function validNumbers(

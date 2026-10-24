@@ -1,4 +1,4 @@
-import {TrackingValue} from '../generators/possible-values';
+import type {TrackingValue} from '../generators/possible-values';
 import {Series} from '../generators/series';
 import {BLANK_CHARS_BASIC} from "../generators/utils/valid-strings";
 

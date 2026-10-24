@@ -1,6 +1,6 @@
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { makeInvalidValues } from '../invalid-generator';
-import { TrackingValue } from '../possible-values';
+import type { TrackingValue } from '../possible-values';
 import { makeValidValues } from '../valid-generator';
 import { mergeTypes } from './all-of-data-generator';
 

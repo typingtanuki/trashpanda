@@ -1,12 +1,12 @@
 import {randomUUID} from "node:crypto";
 
-import {TypeDescription, TypeType} from '../../schema/type-description';
+import {type TypeDescription, TypeType} from '../../schema/type-description';
 import {shuffle} from '../../utils/list';
 import {resolveSchemaStrict} from '../../utils/swagger-utils';
-import {DataGenerator, DataGeneratorProperties} from '../data-generator';
+import type {DataGenerator, DataGeneratorProperties} from '../data-generator';
 import {MAX_DEPTH} from '../data-generator-utils';
 import {makeInvalidValues} from '../invalid-generator';
-import {TrackingValue} from '../possible-values';
+import type {TrackingValue} from '../possible-values';
 import {Series} from '../series';
 import {buildObject} from '../utils/build-object';
 import {makeValidValues} from '../valid-generator';
@@ -92,7 +92,7 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
         const choices: Record<string, TrackingValue<unknown>[]> = {};
         let maxChoice = 0;
 
-        let names: string[] = Object.keys(
+        const names: string[] = Object.keys(
             properties.parameter.schema?.properties ?? {},
         );
 

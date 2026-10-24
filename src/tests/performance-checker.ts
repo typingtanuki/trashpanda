@@ -1,7 +1,7 @@
-import {Api} from "../utils/api";
-import {TrackingValue} from "../generators/possible-values";
-import {TestSuites, TrashPandaConfiguration} from "../utils/configurator";
-import {RestResponse} from "../utils/rest";
+import type {Api} from "../utils/api";
+import type {TrackingValue} from "../generators/possible-values";
+import {TestSuites, type TrashPandaConfiguration} from "../utils/configurator";
+import type {RestResponse} from "../utils/rest";
 import {errorReporter} from "./check-validation";
 
 export class PerformanceChecker {

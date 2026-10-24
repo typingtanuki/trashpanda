@@ -2,8 +2,8 @@ import { checkValidation } from './check-validation';
 import { computeMaxVariations } from '../generators/possible-values';
 import { OPTIONAL_BLANK } from '../generators/valid-generator';
 import { resolveApiParameters } from '../utils/api';
-import { TrashPandaConfiguration } from '../utils/configurator';
-import { Test, TestGeneratorParameters } from '../utils/types';
+import type { TrashPandaConfiguration } from '../utils/configurator';
+import type { Test, TestGeneratorParameters } from '../utils/types';
 
 export function addInvalidBodiesTests(
   index: number,

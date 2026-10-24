@@ -1,20 +1,20 @@
 import {match, P} from 'ts-pattern';
 
-import {TrackingValue} from '../generators/possible-values';
-import {Api} from '../utils/api';
-import {TestSuites, TrashPandaConfiguration} from '../utils/configurator';
+import type {TrackingValue} from '../generators/possible-values';
+import type {Api} from '../utils/api';
+import type {TrashPandaConfiguration} from '../utils/configurator';
 import {FileReporter} from "../utils/file-reporter";
-import {rest, RestResponse} from '../utils/rest';
+import {rest, type RestResponse} from '../utils/rest';
 import {safeStringify} from '../utils/safe-stringify';
 import {checkMissingStatus, isServerFailure, isSuccess,} from '../utils/status-utils';
-import {ApiResponseDetails} from '../utils/types';
+import type {ApiResponseDetails} from '../utils/types';
 import {makeCurlCommand} from "../report/file-reporter";
 import {PerformanceChecker} from "./performance-checker";
 
 export function errorReporter(
     cause: string,
     api: Api,
-    token: string,
+    _token: string,
     expectSuccess: boolean,
     body: TrackingValue<unknown>,
     configuration: TrashPandaConfiguration,

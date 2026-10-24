@@ -6,7 +6,7 @@
 |---|---|
 | `pnpm install` | Install dependencies. |
 | `pnpm build` | Run lint, then compile TypeScript with the project build configuration. |
-| `pnpm lint` | Run ESLint. |
+| `pnpm lint` | Run Biome's recommended lint rules; warnings fail the check. |
 | `pnpm trash` | Run the built CLI (`dist/trashpanda.js`). |
 | `pnpm test` | Build and run unit plus mock-server integration tests. |
 | `pnpm mock` | Start the local mock API on `127.0.0.1:4317` (override with `PORT`). |

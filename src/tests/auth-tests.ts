@@ -2,8 +2,8 @@ import { checkAuthenticated } from './check-authenticated';
 import { checkValidation } from './check-validation';
 import { computeMaxVariations } from '../generators/possible-values';
 import { resolveApiParameters } from '../utils/api';
-import { TrashPandaConfiguration } from '../utils/configurator';
-import { Test, TestGeneratorParameters } from '../utils/types';
+import type { TrashPandaConfiguration } from '../utils/configurator';
+import type { Test, TestGeneratorParameters } from '../utils/types';
 
 export function addAuthTests(
   index: number,

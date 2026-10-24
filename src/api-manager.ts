@@ -1,5 +1,5 @@
 import SwaggerParser from '@apidevtools/swagger-parser';
-import {OpenAPI, OpenAPIV3} from 'openapi-types';
+import {type OpenAPI, OpenAPIV3} from 'openapi-types';
 
 import {ParameterLocation} from './generators/generator-configuration';
 import {
@@ -12,10 +12,10 @@ import {
     limitVariations,
     makeValid,
 } from './generators/valid-generator';
-import {ParameterDescription} from './schema/parameter-description';
-import {ReferenceDescription} from './schema/reference-description';
+import type {ParameterDescription} from './schema/parameter-description';
+import type {ReferenceDescription} from './schema/reference-description';
 import {References} from './schema/references';
-import {
+import type {
     MediaTypeDescription,
     TypeDescription,
 } from './schema/type-description';
@@ -23,12 +23,12 @@ import {addAuthTests} from './tests/auth-tests';
 import {addInvalidBodiesTests} from './tests/invalid-body-tests';
 import {addInvalidDataTests} from './tests/invalid-data-tests';
 import {addValidDataTests} from './tests/valid-data-tests';
-import {Api} from './utils/api';
+import type {Api} from './utils/api';
 import {BarType, CliManager} from './utils/cli-manager';
-import {TestSuites, TrashPandaConfiguration} from './utils/configurator';
+import {TestSuites, type TrashPandaConfiguration} from './utils/configurator';
 import {removeValue} from './utils/list';
 import {resolveSchema} from './utils/swagger-utils';
-import {
+import type {
     ApiInfo,
     SecuredPath,
     Test,

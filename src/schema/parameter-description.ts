@@ -1,4 +1,4 @@
-import { TypeDescription } from './type-description';
+import type { TypeDescription } from './type-description';
 
 export interface ParameterDescription {
   schema: TypeDescription;

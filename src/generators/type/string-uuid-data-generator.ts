@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
 import { TypeFormat, TypeType } from '../../schema/type-description';
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { coercesToString } from '../generator-configuration';
-import { TrackingValue } from '../possible-values';
+import type { TrackingValue } from '../possible-values';
 import { Series } from '../series';
 import { invalidStrings } from '../utils/invalid-strings';
 

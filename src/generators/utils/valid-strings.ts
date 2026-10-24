@@ -1,9 +1,9 @@
 import { filterMinMaxLength } from '../../utils/data-builder';
-import { GeneratorConfiguration } from '../generator-configuration';
-import { TrackingValue } from '../possible-values';
+import type { GeneratorConfiguration } from '../generator-configuration';
+import type { TrackingValue } from '../possible-values';
 import { removeInvalidUrlStrings } from './invalid-strings';
 import { allStrings } from './strings/all-strings';
-import { TestSuites } from '../../utils/configurator';
+import type { TestSuites } from '../../utils/configurator';
 
 export const BLANK_CHARS_BASIC = [' ', '\t', '\n', '\r'];
 export const BLANK_CHARS_ADVANCED = [

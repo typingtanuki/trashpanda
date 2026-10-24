@@ -1,8 +1,8 @@
-import {PossibleValues, TrackingValue} from '../generators/possible-values';
+import type {PossibleValues, TrackingValue} from '../generators/possible-values';
 import {OPTIONAL_BLANK} from '../generators/valid-generator';
-import {HttpMethods} from '../schema/http-methods';
-import {MediaTypeDescription} from '../schema/type-description';
-import {ParameterDescription} from '../schema/parameter-description';
+import type {HttpMethods} from '../schema/http-methods';
+import type {MediaTypeDescription} from '../schema/type-description';
+import type {ParameterDescription} from '../schema/parameter-description';
 
 const DUMMY_PREFIX = 'http://example.com';
 

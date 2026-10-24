@@ -1,8 +1,8 @@
 import {randomUUID} from "node:crypto";
 
 import {TypeType} from '../../schema/type-description';
-import {DataGenerator, DataGeneratorProperties} from '../data-generator';
-import {TrackingValue} from '../possible-values';
+import type {DataGenerator, DataGeneratorProperties} from '../data-generator';
+import type {TrackingValue} from '../possible-values';
 import {Series} from '../series';
 
 export class UnknownDataGenerator implements DataGenerator<unknown> {

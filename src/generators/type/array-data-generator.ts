@@ -1,9 +1,9 @@
 import { TypeType } from '../../schema/type-description';
 import { pickOne, shuffle } from '../../utils/list';
 import { resolveSchema } from '../../utils/swagger-utils';
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { makeInvalidValues } from '../invalid-generator';
-import { TrackingValue } from '../possible-values';
+import type { TrackingValue } from '../possible-values';
 import { Series } from '../series';
 import { filterPayloadSize } from '../utils/filter-payload-size';
 import { makeValidValues, OPTIONAL_BLANK } from '../valid-generator';
@@ -49,9 +49,9 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
       return [];
     }
 
-    let out: TrackingValue<V[]>[] = [];
+    const out: TrackingValue<V[]>[] = [];
 
-    let current: TrackingValue<V[]> = {
+    const current: TrackingValue<V[]> = {
       value: [],
       reasonOfInterest: '',
       pathOfInterest: properties.parameter.name,
@@ -170,9 +170,9 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
       return [];
     }
 
-    let out: TrackingValue<V[]>[] = [];
+    const out: TrackingValue<V[]>[] = [];
 
-    let current: TrackingValue<V[]> = {
+    const current: TrackingValue<V[]> = {
       value: [],
       reasonOfInterest: 'Invalid size',
       pathOfInterest: parameterName,
@@ -229,10 +229,10 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
       return [];
     }
 
-    let out: TrackingValue<V[]>[] = [];
+    const out: TrackingValue<V[]>[] = [];
 
     for (const bad of possibleBad) {
-      let current: TrackingValue<V[]> = {
+      const current: TrackingValue<V[]> = {
         value: [],
         reasonOfInterest: 'Invalid content',
         pathOfInterest: parameterName,

@@ -1,4 +1,4 @@
-import { TrackingValue } from '../possible-values';
+import type { TrackingValue } from '../possible-values';
 import { OPTIONAL_BLANK } from '../valid-generator';
 
 export function buildObject<T>(

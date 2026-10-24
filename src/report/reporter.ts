@@ -1,5 +1,5 @@
 import { FileReporter } from './file-reporter';
-import { TestsForApi } from '../utils/types';
+import type { TestsForApi } from '../utils/types';
 
 export class Reporter {
   constructor(

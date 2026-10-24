@@ -1,5 +1,5 @@
 import { safeStringify } from '../../utils/safe-stringify';
-import { TrackingValue } from '../possible-values';
+import type { TrackingValue } from '../possible-values';
 import { OPTIONAL_BLANK } from '../valid-generator';
 
 export const MAX_PAYLOAD = 20_000_000;

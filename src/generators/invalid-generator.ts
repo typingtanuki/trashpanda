@@ -1,22 +1,22 @@
 import {
-    GeneratorConfiguration,
+    type GeneratorConfiguration,
     ParameterLocation,
 } from './generator-configuration';
-import {PossibleValues, TrackingValue} from './possible-values';
+import type {PossibleValues, TrackingValue} from './possible-values';
 import {AllGenerators, limitVariations} from './valid-generator';
 import {CliManager} from '../utils/cli-manager';
 import {filterPayloadSize} from './utils/filter-payload-size';
 import {reTrack} from './utils/re-track.ts';
-import {ParameterDescription} from '../schema/parameter-description';
-import {References} from '../schema/references';
-import {MediaTypeDescription} from '../schema/type-description';
+import type {ParameterDescription} from '../schema/parameter-description';
+import type {References} from '../schema/references';
+import type {MediaTypeDescription} from '../schema/type-description';
 import {TestSuites} from '../utils/configurator';
 import {removeValue} from '../utils/list';
 import {resolveSchema} from '../utils/swagger-utils';
 
 export function generateInvalidBodies<T>(
     mediaType: MediaTypeDescription | undefined,
-    dbOversizeTest: boolean,
+    _dbOversizeTest: boolean,
     refs: References,
     tests: TestSuites[],
 ): TrackingValue<T>[] {

@@ -18,7 +18,7 @@ pnpm install
 pnpm build
 ```
 
-The build runs ESLint and TypeScript compilation. Start the CLI with:
+The build runs Biome's recommended lint rules and TypeScript compilation. Start the CLI with:
 
 ```sh
 pnpm trash

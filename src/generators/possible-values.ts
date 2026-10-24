@@ -1,5 +1,5 @@
-import { Series } from './series';
-import { ParameterDescription } from '../schema/parameter-description';
+import type { Series } from './series';
+import type { ParameterDescription } from '../schema/parameter-description';
 
 export interface TrackingValue<T> {
   pathOfInterest: string;

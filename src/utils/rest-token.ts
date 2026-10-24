@@ -1,5 +1,5 @@
 import { CliManager } from './cli-manager';
-import { TrashPandaConfiguration } from './configurator';
+import type { TrashPandaConfiguration } from './configurator';
 import { safeStringify } from './safe-stringify';
 import { sleep } from './test-runner';
 

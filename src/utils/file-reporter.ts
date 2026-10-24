@@ -1,5 +1,4 @@
 import * as fs from 'node:fs';
-// eslint-disable-next-line unicorn/import-style
 import * as path from 'node:path';
 
 export class FileReporter {

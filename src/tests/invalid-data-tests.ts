@@ -3,8 +3,8 @@ import { computeMaxVariations } from '../generators/possible-values';
 import { Series } from '../generators/series';
 import { OPTIONAL_BLANK } from '../generators/valid-generator';
 import { resolveApiParameters } from '../utils/api';
-import { TrashPandaConfiguration } from '../utils/configurator';
-import { Test, TestGeneratorParameters } from '../utils/types';
+import type { TrashPandaConfiguration } from '../utils/configurator';
+import type { Test, TestGeneratorParameters } from '../utils/types';
 
 export function addInvalidDataTests(
   index: number,

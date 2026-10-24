@@ -1,9 +1,9 @@
-import {Api} from './api';
+import type {Api} from './api';
 import {CliManager} from './cli-manager';
 import {FileReporter} from './file-reporter';
 import {safeStringify} from './safe-stringify';
 import {sleep} from './test-runner';
-import {TrackingValue} from '../generators/possible-values';
+import type {TrackingValue} from '../generators/possible-values';
 import {OPTIONAL_BLANK} from '../generators/valid-generator';
 
 export interface RestResponse {

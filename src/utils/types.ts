@@ -1,8 +1,8 @@
 import { OpenAPIV3 } from 'openapi-types';
 
-import { Api } from './api';
-import { PossibleValues, TrackingValue } from '../generators/possible-values';
-import { References } from '../schema/references';
+import type { Api } from './api';
+import type { PossibleValues, TrackingValue } from '../generators/possible-values';
+import type { References } from '../schema/references';
 
 import PathsObject = OpenAPIV3.PathsObject;
 

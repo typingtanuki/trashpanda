@@ -1,9 +1,9 @@
 import {
     blankIsSpecial,
-    GeneratorConfiguration,
+    type GeneratorConfiguration,
     ParameterLocation,
 } from './generator-configuration';
-import {PossibleValues, TrackingValue} from './possible-values';
+import type {PossibleValues, TrackingValue} from './possible-values';
 import {Series} from './series';
 import {CliManager} from '../utils/cli-manager';
 import {AllOfDataGenerator} from './type/all-of-data-generator';
@@ -23,9 +23,9 @@ import {StringUrlDataGenerator} from './type/string-url-data-generator';
 import {StringUuidDataGenerator} from './type/string-uuid-data-generator';
 import {filterPayloadSize} from './utils/filter-payload-size';
 import {reTrack} from './utils/re-track.ts';
-import {ParameterDescription} from '../schema/parameter-description';
-import {References} from '../schema/references';
-import {MediaTypeDescription} from '../schema/type-description';
+import type {ParameterDescription} from '../schema/parameter-description';
+import type {References} from '../schema/references';
+import type {MediaTypeDescription} from '../schema/type-description';
 import {TestSuites} from '../utils/configurator';
 import {removeValue, shuffle} from '../utils/list';
 import {resolveSchema} from '../utils/swagger-utils';
@@ -54,7 +54,7 @@ export const AllGenerators = [
 
 export function generateValidBodies<T>(
     mediaType: MediaTypeDescription | undefined,
-    dbOversizeTest: boolean,
+    _dbOversizeTest: boolean,
     refs: References,
     tests: TestSuites[],
 ): TrackingValue<T>[] {

@@ -1,7 +1,7 @@
 import { resolveSchemaStrict } from '../../utils/swagger-utils';
-import { DataGenerator, DataGeneratorProperties } from '../data-generator';
+import type { DataGenerator, DataGeneratorProperties } from '../data-generator';
 import { makeInvalidValues } from '../invalid-generator';
-import { TrackingValue } from '../possible-values';
+import type { TrackingValue } from '../possible-values';
 import { Series } from '../series';
 import { makeValidValues } from '../valid-generator';
 

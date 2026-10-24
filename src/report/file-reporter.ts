@@ -1,9 +1,9 @@
-import { AbstractGenerator, TableCell } from './generator/abstract-generator';
+import type { AbstractGenerator, TableCell } from './generator/abstract-generator';
 import { AsciidocGenerator } from './generator/asciidoc-generator';
-import { TrackingValue } from '../generators/possible-values';
-import { Api } from '../utils/api';
+import type { TrackingValue } from '../generators/possible-values';
+import type { Api } from '../utils/api';
 import { safeStringify } from '../utils/safe-stringify';
-import { ApiResponseDetails, ErrorInfo, TestsForApi } from '../utils/types';
+import type { ApiResponseDetails, ErrorInfo, TestsForApi } from '../utils/types';
 
 interface TableSettings {
   showGrid: boolean;
@@ -98,7 +98,7 @@ export class FileReporter {
     settings: TableSettings,
     generator: AbstractGenerator,
   ): void {
-    let isHeader = settings.firstColumnHeader && isFirst;
+    const isHeader = settings.firstColumnHeader && isFirst;
     if (!isHeader && isTrackingValue(cell)) {
       row.push({
         value: formatTrackingValue(cell, generator),
@@ -142,7 +142,6 @@ export class FileReporter {
     this.open();
   }
 
-  // eslint-disable-next-line sonarjs/cognitive-complexity
   async format(tests: TestsForApi): Promise<void> {
     this.title(`TrashPanda's Report for ${this.projectName}`);
 
@@ -212,8 +211,8 @@ export function makeCurlCommand(api: Api, response: ApiResponseDetails): string 
     args += ` -H '${header[0]}:${header[1]}'`;
   }
   if (response.body) {
-    const escape = String.raw`\'`;
-    args += ` -d '${safeStringify(response.body.value).replaceAll("'", escape)}'`;
+    const escapedQuote = String.raw`\'`;
+    args += ` -d '${safeStringify(response.body.value).replaceAll("'", escapedQuote)}'`;
   }
   return `curl -X '${api.method.toUpperCase()}' ${args.trim()} '${response.url.trim()}'`;
 }
