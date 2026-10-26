@@ -295,6 +295,13 @@ export class ApiManager {
 				continue;
 			}
 
+			const allowedMethods = Object.values(HttpMethods)
+				.filter((candidate) => item[candidate])
+				.map((candidate) => candidate.toUpperCase());
+			if (allowedMethods.includes("GET") && !allowedMethods.includes("HEAD")) {
+				allowedMethods.push("HEAD");
+			}
+
 			for (const method of Object.values(HttpMethods)) {
 				const pathEntry: OperationObject<object> | undefined = item[method];
 				if (pathEntry) {
@@ -329,6 +336,7 @@ export class ApiManager {
 					apis.push({
 						possibleStatuses,
 						responseContracts,
+						allowedMethods,
 						path: name,
 						rootPath: name,
 						method,

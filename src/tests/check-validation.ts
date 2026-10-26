@@ -8,13 +8,17 @@ import { rest, type RestResponse } from "../utils/rest";
 import { safeStringify } from "../utils/safe-stringify";
 import {
 	checkMissingStatus,
+	isDocumentedStatus,
 	isServerFailure,
 	isSuccess,
 } from "../utils/status-utils";
 import type { ApiResponseDetails } from "../utils/types";
 import { makeCurlCommand } from "../report/file-reporter";
 import { PerformanceChecker } from "./performance-checker";
-import { checkResponseContract } from "./response-contract-checker";
+import {
+	checkMethodBehavior,
+	checkResponseContract,
+} from "./response-contract-checker";
 
 export function errorReporter(
 	cause: string,
@@ -173,6 +177,18 @@ export async function checkValidation(
 		)
 		.with(
 			{
+				status: P.when(
+					(status) =>
+						status >= 300 &&
+						status < 400 &&
+						isDocumentedStatus(api.possibleStatuses, status),
+				),
+				expectSuccess: true,
+			},
+			() => null,
+		)
+		.with(
+			{
 				status: P.when((v) => isSuccess(v, api.method)),
 				expectSuccess: true,
 			},
@@ -191,6 +207,19 @@ export async function checkValidation(
 				response,
 			);
 		});
+
+	const methodIssue = checkMethodBehavior(api, response);
+	if (methodIssue !== null) {
+		cause = errorReporter(
+			methodIssue,
+			api,
+			token,
+			expectSuccess,
+			body,
+			configuration,
+			response,
+		);
+	}
 
 	if (
 		cause === null &&

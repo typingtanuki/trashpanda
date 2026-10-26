@@ -6,6 +6,7 @@ import type { References } from "../schema/references";
 interface ResponseContent {
 	description?: string;
 	content?: Record<string, { schema?: unknown }>;
+	headers?: Record<string, { required?: boolean; schema?: unknown }>;
 }
 
 const ajv = new Ajv({ allErrors: true, strict: false, validateFormats: false });
@@ -53,6 +54,9 @@ export function prepareResponseContracts(
 			const content = response.content as
 				| Record<string, { schema?: unknown }>
 				| undefined;
+			const headers = response.headers as
+				| Record<string, Record<string, unknown>>
+				| undefined;
 			return [
 				status,
 				{
@@ -63,6 +67,29 @@ export function prepareResponseContracts(
 									mediaType,
 									{ schema: prepareSchema(media.schema, refs) },
 								]),
+							)
+						: undefined,
+					headers: headers
+						? Object.fromEntries(
+								Object.entries(headers).map(([name, header]) => {
+									const resolved =
+										typeof header.$ref === "string"
+											? (refs.get(header.$ref) as unknown as Record<
+													string,
+													unknown
+												>)
+											: header;
+									return [
+										name,
+										{
+											required: resolved.required === true,
+											schema:
+												resolved.schema === undefined
+													? undefined
+													: prepareSchema(resolved.schema, refs),
+										},
+									];
+								}),
 							)
 						: undefined,
 				},
@@ -99,15 +126,40 @@ export function checkResponseContract(
 	api: Api,
 	response: RestResponse,
 ): string | null {
+	if (!api.responseContracts) return null;
+	const contract = responseForStatus(api.responseContracts, response.status);
+	if (!contract) return null;
+	for (const [name, header] of Object.entries(contract.headers ?? {})) {
+		const value = response.responseHeaders[name.toLowerCase()];
+		if (header.required && value === undefined) {
+			return `Required response header ${name} is missing for status ${response.status}`;
+		}
+		if (header.schema !== undefined && value !== undefined) {
+			const cacheable =
+				header.schema !== null && typeof header.schema === "object";
+			let validate = cacheable
+				? validators.get(header.schema as object)
+				: undefined;
+			if (!validate) {
+				try {
+					validate = ajv.compile(header.schema as object | boolean);
+					if (cacheable) validators.set(header.schema as object, validate);
+				} catch (error) {
+					return `Could not compile response header schema for ${name}: ${String(error)}`;
+				}
+			}
+			if (!validate(value)) {
+				return `Response header ${name} does not match schema for status ${response.status}`;
+			}
+		}
+	}
 	if (
-		!api.responseContracts ||
 		api.method?.toLowerCase() === "head" ||
-		[204, 304].includes(response.status)
+		[204, 304].includes(response.status) ||
+		!contract.content
 	) {
 		return null;
 	}
-	const contract = responseForStatus(api.responseContracts, response.status);
-	if (!contract?.content) return null;
 
 	const actualMediaType = response.responseHeaders["content-type"]
 		?.split(";", 1)[0]
@@ -135,11 +187,11 @@ export function checkResponseContract(
 
 	const schema = media.schema;
 	const cacheable = schema !== null && typeof schema === "object";
-	let validate = cacheable ? validators.get(schema) : undefined;
+	let validate = cacheable ? validators.get(schema as object) : undefined;
 	if (!validate) {
 		try {
 			validate = ajv.compile(schema as object | boolean);
-			if (cacheable) validators.set(schema, validate);
+			if (cacheable) validators.set(schema as object, validate);
 		} catch (error) {
 			return `Could not compile response schema for status ${response.status}: ${String(error)}`;
 		}
@@ -149,6 +201,40 @@ export function checkResponseContract(
 			?.map((error) => `${error.instancePath || "/"} ${error.message}`)
 			.join("; ");
 		return `Response body does not match schema for status ${response.status}: ${details ?? "invalid value"}`;
+	}
+	return null;
+}
+
+export function checkMethodBehavior(
+	api: Api,
+	response: RestResponse,
+): string | null {
+	const location = response.responseHeaders.location;
+	if ([301, 302, 303, 307, 308].includes(response.status)) {
+		if (!location)
+			return `Redirect response ${response.status} is missing Location`;
+		try {
+			new URL(location, "http://trashpanda.invalid");
+		} catch {
+			return `Redirect response ${response.status} has an invalid Location`;
+		}
+	}
+	if (api.method.toLowerCase() === "head" && response.responseText.length > 0) {
+		return "HEAD response must not include a body";
+	}
+
+	const allow = response.responseHeaders.allow;
+	if (response.status === 405 && !allow) {
+		return "405 response is missing the required Allow header";
+	}
+	if (allow && api.allowedMethods?.length) {
+		const allowed = new Set(
+			allow.split(",").map((method) => method.trim().toUpperCase()),
+		);
+		const missing = api.allowedMethods.filter((method) => !allowed.has(method));
+		if (missing.length > 0) {
+			return `Allow header omits documented methods: ${missing.join(", ")}`;
+		}
 	}
 	return null;
 }

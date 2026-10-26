@@ -17,6 +17,19 @@ export function isServerFailure(status: number): boolean {
 	return status >= 500;
 }
 
+export function isDocumentedStatus(
+	possibleStatuses: string[],
+	responseStatus: number,
+): boolean {
+	return possibleStatuses.some(
+		(status) =>
+			status === "default" ||
+			status === String(responseStatus) ||
+			(/^[1-5][xX]{2}$/.test(status) &&
+				status[0] === String(responseStatus)[0]),
+	);
+}
+
 export function checkMissingStatus(
 	possibleStatuses: string[],
 	responseStatus: number,
@@ -25,11 +38,5 @@ export function checkMissingStatus(
 	if (!extra.includes(TestSuites.statuses)) {
 		return false;
 	}
-	return !possibleStatuses.some(
-		(status) =>
-			status === "default" ||
-			status === String(responseStatus) ||
-			(/^[1-5][xX]{2}$/.test(status) &&
-				status[0] === String(responseStatus)[0]),
-	);
+	return !isDocumentedStatus(possibleStatuses, responseStatus);
 }

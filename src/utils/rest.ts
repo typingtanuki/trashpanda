@@ -50,6 +50,7 @@ export async function rest(
 	const config: RequestInit = {
 		method: api.method.toUpperCase(),
 		headers,
+		redirect: "manual",
 		signal: AbortSignal.timeout(30_000),
 	};
 

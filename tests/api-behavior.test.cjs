@@ -329,6 +329,118 @@ test("response contract failures reach the normal failure reporter", async () =>
 	}
 });
 
+test("response headers and method behavior enforce Location and Allow contracts", () => {
+	const {
+		checkMethodBehavior,
+		prepareResponseContracts,
+		checkResponseContract,
+	} = require("../dist/tests/response-contract-checker.js");
+	const makeResponse = (status, responseHeaders = {}, responseText = "") => ({
+		status,
+		responseHeaders,
+		responseText,
+	});
+	assert.match(
+		checkMethodBehavior({ method: "GET" }, makeResponse(302)),
+		/missing Location/,
+	);
+	assert.equal(
+		checkMethodBehavior(
+			{ method: "GET" },
+			makeResponse(302, { location: "/next" }),
+		),
+		null,
+	);
+	assert.match(
+		checkMethodBehavior(
+			{ method: "GET" },
+			makeResponse(302, { location: "http://[" }),
+		),
+		/invalid Location/,
+	);
+	assert.match(
+		checkMethodBehavior({ method: "HEAD" }, makeResponse(200, {}, "body")),
+		/must not include a body/,
+	);
+	assert.match(
+		checkMethodBehavior({ method: "GET" }, makeResponse(405)),
+		/missing the required Allow/,
+	);
+	assert.match(
+		checkMethodBehavior(
+			{ method: "GET", allowedMethods: ["GET", "HEAD", "POST"] },
+			makeResponse(405, { allow: "GET, HEAD" }),
+		),
+		/omits documented methods: POST/,
+	);
+	assert.equal(
+		checkMethodBehavior(
+			{ method: "OPTIONS", allowedMethods: ["GET", "HEAD", "OPTIONS"] },
+			makeResponse(204, { allow: "GET, HEAD, OPTIONS" }),
+		),
+		null,
+	);
+	const contracts = prepareResponseContracts(
+		{
+			201: {
+				headers: {
+					Location: { required: true, schema: { type: "string" } },
+				},
+			},
+		},
+		{ get: () => ({}) },
+	);
+	assert.match(
+		checkResponseContract(
+			{ method: "POST", responseContracts: contracts },
+			makeResponse(201),
+		),
+		/Required response header Location is missing/,
+	);
+});
+
+test("documented redirects are observed without following them", async () => {
+	const { checkValidation } = require("../dist/tests/check-validation.js");
+	const { FileReporter } = require("../dist/utils/file-reporter.js");
+	const originalFetch = global.fetch;
+	const originalRestReporter = FileReporter.restReporter;
+	const originalErrorReporter = FileReporter.errorReporter;
+	let config;
+	global.fetch = async (_url, request) => {
+		config = request;
+		return new Response(null, { status: 302, headers: { location: "/next" } });
+	};
+	FileReporter.restReporter = { append: () => {} };
+	FileReporter.errorReporter = { append: () => {} };
+	try {
+		const result = await checkValidation(
+			{
+				path: "/old",
+				rootPath: "/old",
+				method: "GET",
+				possibleStatuses: ["302"],
+				securityHeaders: [],
+			},
+			"",
+			true,
+			{
+				value: null,
+				pathOfInterest: ".",
+				reasonOfInterest: "none",
+				series: "valid",
+			},
+			{ api: "http://localhost", suites: [] },
+		);
+		assert.equal(config.redirect, "manual");
+		assert.equal(result.status, 302);
+		assert.equal(result.cause, null);
+	} finally {
+		global.fetch = originalFetch;
+		FileReporter.restReporter = originalRestReporter;
+		FileReporter.errorReporter = originalErrorReporter;
+	}
+});
+
 test("malformed request suite generates a bounded set of raw-body probes", () => {
 	const {
 		addMalformedRequestTests,
@@ -478,6 +590,7 @@ test("raw malformed requests preserve body bytes and content type", async () => 
 		await rest("http://localhost", null, api, { value: "{invalid" });
 		assert.equal(request.config.body, "{invalid");
 		assert.equal(request.config.headers["content-type"], "text/plain");
+		assert.equal(request.config.redirect, "manual");
 	} finally {
 		global.fetch = originalFetch;
 		FileReporter.restReporter = originalReporter;

@@ -60,8 +60,10 @@ export interface Api {
 		{
 			description?: string;
 			content?: Record<string, { schema?: unknown }>;
+			headers?: Record<string, { required?: boolean; schema?: unknown }>;
 		}
 	>;
+	allowedMethods?: string[];
 	body: MediaTypeDescription;
 	resolvedPathParameters: Record<string, TrackingValue<unknown>>;
 	resolvedQueryParameters: Record<string, TrackingValue<unknown>>;

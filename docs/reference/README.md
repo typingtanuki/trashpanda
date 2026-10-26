@@ -12,6 +12,7 @@
 
 - [Status checks](tests/statuses.md)
 - [Response contracts](tests/response-contracts.md)
+- [Response headers and method behavior](tests/methods-headers.md)
 - [Valid data](tests/valid-data.md)
 - [Invalid data and validation](tests/invalid-data.md)
 - [Malformed requests](tests/malformed-requests.md)
