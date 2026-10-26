@@ -16,10 +16,11 @@ TrashPanda is an interactive TypeScript command-line tool for testing a running 
 
 ## Documentation map
 
-- [Tutorial](docs/tutorial.md): run your first test session.
-- [How-to guides](docs/how-to/): configure auth, select endpoints, and interpret reports.
-- [Reference](docs/reference.md): configuration, suites, outputs, and command behavior.
-- [Explanation](docs/explanation.md): how the tool models and executes tests, and its limits.
+- [Documentation home](docs/index.md): browse the guides by reader need.
+- [Tutorial](docs/tutorials/index.md): run your first test session.
+- [How-to guides](docs/how-to-guides/index.md): configure runs and interpret reports.
+- [Reference](docs/reference/index.md): configuration, suites, outputs, and command behavior.
+- [Explanation](docs/explanation/index.md): understand the design and its limits.
 
 ## Requirements and build
 
@@ -30,7 +31,7 @@ pnpm install
 pnpm build
 ```
 
-The build runs Biome's recommended lint rules and TypeScript compilation. Start the CLI with:
+The build runs Biome checks (lint and formatting) followed by TypeScript compilation. Start the CLI with:
 
 ```sh
 pnpm trash
