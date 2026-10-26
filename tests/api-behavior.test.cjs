@@ -12,6 +12,7 @@ const {
 } = require("../dist/utils/rest.js");
 const { parseConfiguration } = require("../dist/utils/configurator.js");
 const { runTestsForApi } = require("../dist/utils/test-runner.js");
+const { getToken } = require("../dist/utils/rest-token.js");
 const { resolveApiParameters } = require("../dist/utils/api.js");
 const { checkMissingStatus } = require("../dist/utils/status-utils.js");
 const {
@@ -129,6 +130,122 @@ test("non-JSON-only request bodies are rejected with an explicit message", () =>
 	assert.doesNotThrow(() =>
 		assertSupportedRequestMediaTypes({ "application/json": {} }, "POST /data"),
 	);
+});
+
+test("login token request substitutes credentials and enforces a 30-second timeout", async () => {
+	const originalFetch = global.fetch;
+	const originalTimeout = AbortSignal.timeout;
+	let request;
+	let timeout;
+	global.fetch = async (url, config) => {
+		request = { url, config };
+		return Response.json({ accessToken: "token-value" });
+	};
+	AbortSignal.timeout = (milliseconds) => {
+		timeout = milliseconds;
+		return new AbortController().signal;
+	};
+	try {
+		assert.equal(
+			await getToken({
+				api: "https://example.com",
+				loginEndpoint: "/login",
+				loginPayload: '{"user":"{username}","password":"{password}"}',
+				user: "alice",
+				password: "secret",
+			}),
+			"Bearer token-value",
+		);
+		assert.equal(request.url, "https://example.com/login");
+		assert.equal(request.config.body, '{"user":"alice","password":"secret"}');
+		assert.equal(timeout, 30_000);
+		assert.equal(request.config.signal.aborted, false);
+	} finally {
+		global.fetch = originalFetch;
+		AbortSignal.timeout = originalTimeout;
+	}
+});
+
+test("login token errors distinguish 4xx and retry transient failures", async () => {
+	const originalFetch = global.fetch;
+	const tokenModule = require("../dist/utils/test-runner.js");
+	const originalSleep = tokenModule.sleep;
+	const originalError = CliManager.error;
+	let attempts = 0;
+	const delays = [];
+	CliManager.error = () => {};
+	tokenModule.sleep = async (delay) => delays.push(delay);
+	global.fetch = async () => {
+		attempts++;
+		if (attempts === 1) return new Response("", { status: 401 });
+		return Response.json({ accessToken: "ok" });
+	};
+	try {
+		await assert.rejects(
+			getToken({
+				api: "https://example.com",
+				loginEndpoint: "/login",
+				loginPayload: "",
+				user: "",
+				password: "",
+			}),
+			/Login failed with HTTP 401/,
+		);
+		assert.equal(attempts, 1);
+		attempts = 0;
+		global.fetch = async () => {
+			attempts++;
+			if (attempts < 3) throw new Error("network down");
+			return Response.json({ accessToken: "ok" });
+		};
+		assert.equal(
+			await getToken({
+				api: "https://example.com",
+				loginEndpoint: "/login",
+				loginPayload: "",
+				user: "",
+				password: "",
+			}),
+			"Bearer ok",
+		);
+		assert.equal(attempts, 3);
+		assert.deepEqual(delays, [500, 500]);
+	} finally {
+		global.fetch = originalFetch;
+		tokenModule.sleep = originalSleep;
+		CliManager.error = originalError;
+	}
+});
+
+test("login token rejects malformed or tokenless responses after retries", async () => {
+	const originalFetch = global.fetch;
+	const tokenModule = require("../dist/utils/test-runner.js");
+	const originalSleep = tokenModule.sleep;
+	const originalError = CliManager.error;
+	let attempts = 0;
+	CliManager.error = () => {};
+	tokenModule.sleep = async () => {};
+	global.fetch = async () => {
+		attempts++;
+		return Response.json({});
+	};
+	try {
+		await assert.rejects(
+			getToken({
+				api: "https://example.com",
+				loginEndpoint: "/login",
+				loginPayload: "",
+				user: "",
+				password: "",
+			}),
+			/Could not get auth token/,
+		);
+		assert.equal(attempts, 3);
+	} finally {
+		global.fetch = originalFetch;
+		tokenModule.sleep = originalSleep;
+		CliManager.error = originalError;
+	}
 });
 
 test("unauthenticated test runs do not request a login token", async () => {
