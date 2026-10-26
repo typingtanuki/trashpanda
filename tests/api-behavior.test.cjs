@@ -422,6 +422,29 @@ test("repeated failure causes are warned after their first occurrence", async ()
 	assert.equal(warnings.length, 1);
 });
 
+test("date-time generator honors schema length bounds", () => {
+	const {
+		StringDateTimeDataGenerator,
+	} = require("../dist/generators/type/string-date-time-data-generator.js");
+	const generator = new StringDateTimeDataGenerator();
+	const properties = {
+		parameter: {
+			name: "createdAt",
+			schema: { type: "string", format: "date-time", minLength: 25 },
+		},
+		config: { parameterLocation: "Body", refs: {}, suites: [] },
+		refs: {},
+		depth: 0,
+		suites: [],
+	};
+	assert.deepEqual(generator.makeValid(properties), []);
+	assert.ok(
+		generator
+			.makeInvalid(properties)
+			.some(({ value }) => typeof value === "string" && value.length < 25),
+	);
+});
+
 test("bounded schemas retain invalid values below and above their limits", () => {
 	const values = [0, 1, 5, 10, 11].map((value) => ({ value }));
 	assert.deepEqual(
@@ -503,6 +526,58 @@ test("path substitution is preserved when query parameters are added", () => {
 	assert.equal(
 		resolveApiParameters(api, [queryParameter], [pathParameter], 0).path,
 		"/items/7?tag=blue",
+	);
+});
+
+test("query parameter styles serialize objects and delimited arrays", () => {
+	const api = { path: "/items", rootPath: "/items", method: "GET" };
+	const resolveQuery = (name, style, explode, value) =>
+		resolveApiParameters(
+			api,
+			[{ parameter: { name, style, explode }, values: [{ value }] }],
+			[],
+			0,
+		).path;
+	assert.equal(
+		resolveQuery("filter", "deepObject", true, { color: "blue" }),
+		"/items?filter%5Bcolor%5D=blue",
+	);
+	assert.equal(
+		resolveQuery("tags", "spaceDelimited", false, ["red", "blue"]),
+		"/items?tags=red+blue",
+	);
+	assert.equal(
+		resolveQuery("tags", "pipeDelimited", false, ["red", "blue"]),
+		"/items?tags=red%7Cblue",
+	);
+	assert.equal(
+		resolveQuery("filter", "form", false, { color: "blue" }),
+		"/items?filter=color%2Cblue",
+	);
+});
+
+test("path parameter values are encoded as individual URL segments", () => {
+	const api = { path: "/items/{id}", rootPath: "/items/{id}", method: "GET" };
+	const parameter = {
+		parameter: { name: "id" },
+		values: [{ value: "a/b ?" }],
+	};
+	assert.equal(
+		resolveApiParameters(api, [], [parameter], 0).path,
+		"/items/a%2Fb%20%3F",
+	);
+});
+
+test("empty parameter value lists do not create invalid API parameters", () => {
+	const api = { path: "/items/{id}", rootPath: "/items/{id}", method: "GET" };
+	assert.equal(
+		resolveApiParameters(
+			api,
+			[],
+			[{ parameter: { name: "id" }, values: [] }],
+			0,
+		),
+		null,
 	);
 });
 
