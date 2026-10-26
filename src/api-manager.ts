@@ -21,6 +21,7 @@ import type {
 } from "./schema/type-description";
 import { addAuthTests } from "./tests/auth-tests";
 import { addMalformedRequestTests } from "./tests/malformed-request-tests";
+import { prepareResponseContracts } from "./tests/response-contract-checker";
 import { addInvalidBodiesTests } from "./tests/invalid-body-tests";
 import { addInvalidDataTests } from "./tests/invalid-data-tests";
 import { addValidDataTests } from "./tests/valid-data-tests";
@@ -314,6 +315,10 @@ export class ApiManager {
 					);
 
 					const possibleStatuses = Object.keys(pathEntry.responses);
+					const responseContracts = prepareResponseContracts(
+						pathEntry.responses as Record<string, unknown>,
+						refs,
+					);
 
 					const entry = pathEntry as ExtendedAPI;
 					let duration = 300;
@@ -323,6 +328,7 @@ export class ApiManager {
 
 					apis.push({
 						possibleStatuses,
+						responseContracts,
 						path: name,
 						rootPath: name,
 						method,

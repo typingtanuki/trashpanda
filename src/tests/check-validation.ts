@@ -14,6 +14,7 @@ import {
 import type { ApiResponseDetails } from "../utils/types";
 import { makeCurlCommand } from "../report/file-reporter";
 import { PerformanceChecker } from "./performance-checker";
+import { checkResponseContract } from "./response-contract-checker";
 
 export function errorReporter(
 	cause: string,
@@ -202,6 +203,19 @@ export async function checkValidation(
 		// We succeeded, but the status is undocumented
 		cause = errorReporter(
 			`Status ${response.status} is not in API definition, found ${api.possibleStatuses.join(", ")}`,
+			api,
+			token,
+			expectSuccess,
+			body,
+			configuration,
+			response,
+		);
+	}
+
+	const responseIssue = checkResponseContract(api, response);
+	if (cause === null && responseIssue !== null) {
+		cause = errorReporter(
+			responseIssue,
 			api,
 			token,
 			expectSuccess,

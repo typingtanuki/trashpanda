@@ -185,6 +185,150 @@ test("authorization is redacted in exported request headers", () => {
 	);
 });
 
+test("response contracts validate JSON bodies and declared media types", () => {
+	const {
+		prepareResponseContracts,
+		checkResponseContract,
+	} = require("../dist/tests/response-contract-checker.js");
+	const refs = { get: () => ({}) };
+	const responseContracts = prepareResponseContracts(
+		{
+			200: {
+				content: {
+					"application/json": {
+						schema: {
+							type: "object",
+							required: ["id"],
+							properties: { id: { type: "integer" } },
+						},
+					},
+				},
+			},
+		},
+		refs,
+	);
+	const api = { responseContracts };
+	const response = (
+		responseText,
+		contentType = "application/json; charset=utf-8",
+	) => ({
+		status: 200,
+		responseText,
+		responseHeaders: { "content-type": contentType },
+	});
+	assert.equal(checkResponseContract(api, response('{"id":1}')), null);
+	assert.match(
+		checkResponseContract(api, response('{"id":"1"}')),
+		/does not match schema/,
+	);
+	assert.match(checkResponseContract(api, response("{")), /Malformed JSON/);
+	assert.match(
+		checkResponseContract(api, response("{}", "text/plain")),
+		/content type/,
+	);
+	const referencedContracts = prepareResponseContracts(
+		{
+			"2XX": {
+				content: {
+					"application/json": {
+						schema: { $ref: "#/components/schemas/Count" },
+					},
+				},
+			},
+		},
+		{ get: () => ({ type: "integer" }) },
+	);
+	const referencedApi = { responseContracts: referencedContracts };
+	assert.equal(
+		checkResponseContract(referencedApi, { ...response("3"), status: 201 }),
+		null,
+	);
+	assert.match(
+		checkResponseContract(referencedApi, { ...response('"3"'), status: 201 }),
+		/does not match schema/,
+	);
+	const recursiveContracts = prepareResponseContracts(
+		{
+			200: {
+				content: {
+					"application/json": {
+						schema: { $ref: "#/components/schemas/Node" },
+					},
+				},
+			},
+		},
+		{
+			get: () => ({
+				type: "object",
+				properties: {
+					value: { type: "string" },
+					next: { $ref: "#/components/schemas/Node" },
+				},
+			}),
+		},
+	);
+	const recursiveApi = { responseContracts: recursiveContracts };
+	assert.equal(
+		checkResponseContract(
+			recursiveApi,
+			response('{"value":"a","next":{"value":"b"}}'),
+		),
+		null,
+	);
+	assert.match(
+		checkResponseContract(recursiveApi, response('{"next":{"value":1}}')),
+		/does not match schema/,
+	);
+});
+
+test("response contract failures reach the normal failure reporter", async () => {
+	const { checkValidation } = require("../dist/tests/check-validation.js");
+	const { FileReporter } = require("../dist/utils/file-reporter.js");
+	const originalFetch = global.fetch;
+	const originalRestReporter = FileReporter.restReporter;
+	const originalErrorReporter = FileReporter.errorReporter;
+	global.fetch = async () => Response.json({ id: "not-an-integer" });
+	FileReporter.restReporter = { append: () => {} };
+	FileReporter.errorReporter = { append: () => {} };
+	try {
+		const result = await checkValidation(
+			{
+				path: "/records",
+				rootPath: "/records",
+				method: "GET",
+				securityHeaders: [],
+				possibleStatuses: ["200"],
+				responseContracts: {
+					200: {
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: { id: { type: "integer" } },
+								},
+							},
+						},
+					},
+				},
+			},
+			"",
+			true,
+			{
+				value: null,
+				pathOfInterest: ".",
+				reasonOfInterest: "none",
+				series: "valid",
+			},
+			{ api: "http://localhost", suites: [] },
+		);
+		assert.match(result.cause, /Response body does not match schema/);
+	} finally {
+		global.fetch = originalFetch;
+		FileReporter.restReporter = originalRestReporter;
+		FileReporter.errorReporter = originalErrorReporter;
+	}
+});
+
 test("malformed request suite generates a bounded set of raw-body probes", () => {
 	const {
 		addMalformedRequestTests,

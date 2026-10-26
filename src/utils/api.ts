@@ -55,6 +55,13 @@ export interface Api {
 	method: HttpMethods;
 	securityHeaders: string[];
 	possibleStatuses: string[];
+	responseContracts?: Record<
+		string,
+		{
+			description?: string;
+			content?: Record<string, { schema?: unknown }>;
+		}
+	>;
 	body: MediaTypeDescription;
 	resolvedPathParameters: Record<string, TrackingValue<unknown>>;
 	resolvedQueryParameters: Record<string, TrackingValue<unknown>>;

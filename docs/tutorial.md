@@ -4,7 +4,7 @@ This walkthrough uses the interactive CLI to test a development API.
 
 ## 1. Prepare an API definition
 
-Have an OpenAPI/Swagger document accepted by Swagger Parser that describes the operations and request-body/query/path schemas you want to test. This schema information is required for useful test generation; missing types, constraints, required fields, and response codes reduce or weaken checks. TrashPanda tests request behavior, not database state or response-body schemas. The definition can be a local file or URL. Start the API in a safe development or test environment.
+Have an OpenAPI/Swagger document accepted by Swagger Parser that describes the operations and request-body/query/path schemas you want to test. This schema information is required for useful test generation; missing types, constraints, required fields, and response codes reduce or weaken checks. TrashPanda checks declared response schemas, but does not inspect database state. The definition can be a local file or URL. Start the API in a safe development or test environment.
 
 ## 2. Build and launch
 
