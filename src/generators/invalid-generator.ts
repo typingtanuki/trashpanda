@@ -17,7 +17,6 @@ import { resolveSchema } from "../utils/swagger-utils";
 
 export function generateInvalidBodies<T>(
 	mediaType: MediaTypeDescription | undefined,
-	_dbOversizeTest: boolean,
 	refs: References,
 	tests: TestSuites[],
 ): TrackingValue<T>[] {
@@ -44,7 +43,7 @@ export function generateInvalidBodies<T>(
 		{
 			parameterLocation: ParameterLocation.Body,
 			refs,
-			suites: removeValue(tests, TestSuites.large_payloads),
+			suites: removeValue(tests, TestSuites.xlarge_payloads),
 		},
 	);
 	return filterPayloadSize(values.values);

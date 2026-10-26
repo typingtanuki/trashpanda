@@ -8,7 +8,7 @@ import { stringsSpecialFiles } from "./strings-special-files";
 import { stringsSqlInjection } from "./strings-sql-injection";
 import { stringsSymbols } from "./strings-symbols";
 import { stringsUnicode } from "./strings-unicode";
-import type { TestSuites } from "../../../utils/configurator";
+import { TestSuites } from "../../../utils/configurator";
 import type { TrackingValue } from "../../possible-values";
 import { Series } from "../../series";
 
@@ -58,6 +58,23 @@ export function allStrings(
 		...stringsSymbols(parameterName, tests),
 		...stringsReserved(parameterName),
 	];
+
+	if (tests.includes(TestSuites.large_payloads)) {
+		out.push({
+			value: "a".repeat(10_000),
+			pathOfInterest: parameterName,
+			reasonOfInterest: "10 KB string",
+			series: Series.Valid,
+		});
+	}
+	if (tests.includes(TestSuites.xlarge_payloads)) {
+		out.push({
+			value: "a".repeat(1_000_000),
+			pathOfInterest: parameterName,
+			reasonOfInterest: "1 MB string",
+			series: Series.Valid,
+		});
+	}
 
 	if (minLength && minLength > 1) {
 		out.push(stringOfLength(parameterName, minLength));

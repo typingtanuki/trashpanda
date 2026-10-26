@@ -15,9 +15,10 @@ import {
 import type { ParameterDescription } from "./schema/parameter-description";
 import type { ReferenceDescription } from "./schema/reference-description";
 import { References } from "./schema/references";
-import type {
-	MediaTypeDescription,
-	TypeDescription,
+import {
+	TypeType,
+	type MediaTypeDescription,
+	type TypeDescription,
 } from "./schema/type-description";
 import { addAuthTests } from "./tests/auth-tests";
 import { addMalformedRequestTests } from "./tests/malformed-request-tests";
@@ -29,6 +30,7 @@ import type { Api } from "./utils/api";
 import { BarType, CliManager } from "./utils/cli-manager";
 import { TestSuites, type TrashPandaConfiguration } from "./utils/configurator";
 import { removeValue } from "./utils/list";
+import { safeStringify } from "./utils/safe-stringify";
 import { resolveSchema } from "./utils/swagger-utils";
 import type {
 	ApiInfo,
@@ -113,12 +115,8 @@ export class ApiManager {
 	): Test[] {
 		const out: Test[] = [];
 
-		const validBodies = generateValidBodies(
-			api.body,
-			false,
-			refs,
-			this.configuration.suites ?? [],
-		);
+		const suites = this.configuration.suites ?? [];
+		const validBodies = generateValidBodies(api.body, false, refs, suites);
 		if (validBodies.length === 0) {
 			validBodies.push({
 				value: null,
@@ -128,19 +126,34 @@ export class ApiManager {
 			});
 		}
 
-		const validLargeBodies = generateValidBodies(
-			api.body,
-			true,
+		const bodySchema = resolveSchema(
+			api.body.content?.["application/json"],
 			refs,
-			this.configuration.suites ?? [],
 		);
+		const largeBodySuites =
+			bodySchema?.type === TypeType.String && !bodySchema.format
+				? suites
+				: removeValue(suites, TestSuites.xlarge_payloads);
+		const includeLargeBodies =
+			suites.includes(TestSuites.large_payloads) ||
+			(largeBodySuites.includes(TestSuites.xlarge_payloads) &&
+				suites.includes(TestSuites.xlarge_payloads));
+		const normalBodyValues = new Set(
+			validBodies.map(({ value }) => safeStringify(value)),
+		);
+		const validLargeBodies = includeLargeBodies
+			? generateValidBodies(api.body, true, refs, largeBodySuites)
+					.filter(({ value }) => !normalBodyValues.has(safeStringify(value)))
+					.map((value) => ({
+						value,
+						payloadSize: safeStringify(value.value).length,
+					}))
+					.sort((a, b) => b.payloadSize - a.payloadSize)
+					.slice(0, 10)
+					.map(({ value }) => value)
+			: [];
 
-		const invalidBodies = generateInvalidBodies(
-			api.body,
-			false,
-			refs,
-			this.configuration.suites ?? [],
-		);
+		const invalidBodies = generateInvalidBodies(api.body, refs, suites);
 
 		const path: PathItemObject<any> = paths[api.path];
 		const pathEntry: (OperationObject<object> & SecuredPath) | undefined =
@@ -170,20 +183,14 @@ export class ApiManager {
 			return makeValid(param, {
 				parameterLocation: ParameterLocation.Query,
 				refs,
-				suites: removeValue(
-					this.configuration.suites ?? [],
-					TestSuites.large_payloads,
-				),
+				suites: removeValue(suites, TestSuites.xlarge_payloads),
 			});
 		});
 		const invalidQueryParameterVariations = queryParameters.map((param) => {
 			return makeInvalid(param, {
 				parameterLocation: ParameterLocation.Query,
 				refs,
-				suites: removeValue(
-					this.configuration.suites ?? [],
-					TestSuites.large_payloads,
-				),
+				suites: removeValue(suites, TestSuites.xlarge_payloads),
 			});
 		});
 
@@ -191,20 +198,14 @@ export class ApiManager {
 			return makeValid(param, {
 				parameterLocation: ParameterLocation.Path,
 				refs,
-				suites: removeValue(
-					this.configuration.suites ?? [],
-					TestSuites.large_payloads,
-				),
+				suites: removeValue(suites, TestSuites.xlarge_payloads),
 			});
 		});
 		const invalidPathParameterVariations = pathParameterValues.map((param) => {
 			return makeInvalid(param, {
 				parameterLocation: ParameterLocation.Path,
 				refs,
-				suites: removeValue(
-					this.configuration.suites ?? [],
-					TestSuites.large_payloads,
-				),
+				suites: removeValue(suites, TestSuites.xlarge_payloads),
 			});
 		});
 

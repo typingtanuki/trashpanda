@@ -863,6 +863,42 @@ test("numeric generation includes exact bounds and adjacent invalid values", () 
 	assert.ok(invalid.includes(11));
 });
 
+test("large payload suites add bounded valid and invalid string cases", () => {
+	const { makeValidValues } = require("../dist/generators/valid-generator.js");
+	const {
+		generateInvalidBodies,
+	} = require("../dist/generators/invalid-generator.js");
+	const {
+		ParameterLocation,
+	} = require("../dist/generators/generator-configuration.js");
+	const { TestSuites } = require("../dist/utils/configurator.js");
+	const base = {
+		parameterLocation: ParameterLocation.Body,
+		refs: {},
+		suites: [],
+	};
+	const lengths = (suites, schema = { type: "string" }) =>
+		makeValidValues({ name: "payload", schema }, { ...base, suites }, 0).map(
+			({ value }) => (typeof value === "string" ? value.length : 0),
+		);
+	const ordinaryLengths = lengths([]);
+	assert.ok(!ordinaryLengths.includes(10_000));
+	assert.ok(!ordinaryLengths.includes(1_000_000));
+	assert.ok(lengths([TestSuites.large_payloads]).includes(10_000));
+	assert.ok(!lengths([TestSuites.large_payloads]).includes(1_000_000));
+	assert.ok(lengths([TestSuites.xlarge_payloads]).includes(1_000_000));
+	const invalidLarge = generateInvalidBodies(
+		{ content: { "application/json": { type: "string", maxLength: 100 } } },
+		{ get: () => ({}) },
+		[TestSuites.large_payloads],
+	);
+	assert.ok(
+		invalidLarge.some(
+			({ value }) => typeof value === "string" && value.length === 10_000,
+		),
+	);
+});
+
 test("string patterns split valid and invalid generated values", () => {
 	const { makeValidValues } = require("../dist/generators/valid-generator.js");
 	const {

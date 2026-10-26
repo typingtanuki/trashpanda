@@ -348,20 +348,33 @@ test("generated tests pass valid cases and detect a deliberate server error", as
 		const largeTests = largeManager.prepare({ ...largeInfo, apis: [largeApi] });
 		const largePayloadTests = largeTests["/payload/large"].post
 			.filter((generatedTest) => generatedTest.name.includes("large data"))
-			.slice(8, 9);
+			.slice(0, 1);
 		assert.equal(largePayloadTests.length, 1);
-		assert.equal(
-			await runTestsForApi(
-				null,
-				null,
-				null,
-				{ ...largeTests, "/payload/large": { post: largePayloadTests } },
-				["post"],
-				"/payload/large",
-				largeConfiguration,
-			),
-			0,
-		);
+		const originalFetch = global.fetch;
+		let sentLargePayload;
+		global.fetch = async (url, request) => {
+			if (String(url).endsWith("/payload/large")) {
+				sentLargePayload = JSON.parse(request.body);
+			}
+			return originalFetch(url, request);
+		};
+		try {
+			assert.equal(
+				await runTestsForApi(
+					null,
+					null,
+					null,
+					{ ...largeTests, "/payload/large": { post: largePayloadTests } },
+					["post"],
+					"/payload/large",
+					largeConfiguration,
+				),
+				0,
+			);
+		} finally {
+			global.fetch = originalFetch;
+		}
+		assert.equal(sentLargePayload.length, 10_000);
 
 		const compositionPaths = [
 			"/composition/all-of",

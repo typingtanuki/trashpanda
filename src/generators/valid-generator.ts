@@ -54,7 +54,7 @@ export const AllGenerators = [
 
 export function generateValidBodies<T>(
 	mediaType: MediaTypeDescription | undefined,
-	_dbOversizeTest: boolean,
+	includePayloadSuites: boolean,
 	refs: References,
 	tests: TestSuites[],
 ): TrackingValue<T>[] {
@@ -81,7 +81,12 @@ export function generateValidBodies<T>(
 		{
 			parameterLocation: ParameterLocation.Body,
 			refs,
-			suites: removeValue(tests, TestSuites.large_payloads),
+			suites: includePayloadSuites
+				? tests
+				: removeValue(
+						removeValue(tests, TestSuites.large_payloads),
+						TestSuites.xlarge_payloads,
+					),
 		},
 	);
 	return filterPayloadSize(values.values);
