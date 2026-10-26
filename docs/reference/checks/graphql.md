@@ -1,17 +1,18 @@
 # GraphQL check coverage
 
-GraphQL checks import a local SDL schema, generate operations from Query and Mutation fields, and send variables to the configured GraphQL HTTP endpoint. This page describes only GraphQL behavior; see [REST check coverage](rest.md) for HTTP/OpenAPI-specific suites.
+GraphQL checks use local SDL or explicitly enabled endpoint introspection to obtain a schema, generate operations from Query and Mutation fields, and send variables to the configured GraphQL HTTP endpoint. This page describes only GraphQL behavior; see [REST check coverage](rest.md) for HTTP/OpenAPI-specific suites.
 
-| Check                         | GraphQL behavior                                                                                                                                                                    |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Valid data                    | Generate schema-typed arguments and input objects and fail on GraphQL errors, including errors returned with HTTP 200.                                                              |
-| Invalid data                  | Send incompatible variable values and unknown fields; a GraphQL error (or HTTP 4xx rejection) is expected.                                                                          |
-| Authentication                | Use configured bearer authentication. Missing/invalid-token probes run for Query operations, not mutations.                                                                         |
-| Malformed requests            | When selected, send malformed JSON and a malformed GraphQL document.                                                                                                                |
-| Injection and special strings | Use the existing `side_injection` and `advanced_strings` values in generated GraphQL string variables.                                                                              |
-| Large payloads                | `large_payloads` and `xlarge_payloads` add 10,000- and 1,000,000-character values where input types permit them; generated request bodies are capped at 20 MB.                      |
-| Performance                   | Compare individual operation duration with the default 300 ms threshold.                                                                                                            |
-| Response checks               | Require a `data` field for successful requests and accept `application/json` or `application/graphql-response+json`; GraphQL `errors` fail valid operations regardless of HTTP 200. |
+| Check                         | GraphQL behavior                                                                                                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Valid data                    | Generate schema-typed arguments and input objects and fail on GraphQL errors, including errors returned with HTTP 200.                                                                                                                |
+| Invalid data                  | Send incompatible variable values and unknown fields; a GraphQL error (or HTTP 4xx rejection) is expected.                                                                                                                            |
+| Authentication                | Use configured bearer authentication. Missing/invalid-token probes run for Query operations, not mutations.                                                                                                                           |
+| Malformed requests            | When selected, send malformed JSON and a malformed GraphQL document.                                                                                                                                                                  |
+| Injection and special strings | Use the existing `side_injection` and `advanced_strings` values in generated GraphQL string variables.                                                                                                                                |
+| Large payloads                | `large_payloads` and `xlarge_payloads` add 10,000- and 1,000,000-character values where input types permit them; generated request bodies are capped at 20 MB.                                                                        |
+| Performance                   | Compare individual operation duration with the default 300 ms threshold.                                                                                                                                                              |
+| Query resource exhaustion     | When `graphql_resource_exhaustion` is selected, send Query-only nested selections up to depth 8 and amount arguments set to 1001 where supported; rejection is expected. These bounded thresholds are not an API-specific cost model. |
+| Response checks               | Require a `data` field for successful requests and accept `application/json` or `application/graphql-response+json`; GraphQL `errors` fail valid operations regardless of HTTP 200.                                                   |
 
 ## Not applied to GraphQL
 
@@ -21,11 +22,11 @@ Subscriptions are not supported yet. Endpoint introspection is available only as
 
 ## GraphQL-specific security test backlog
 
-These test lists are tracked by the GraphQL security Beads. They are planned coverage, not current checks.
+Implemented probes are opt-in. Remaining GraphQL-only security checks are tracked by the Beads below.
 
 | Category                            | Planned tests                                                                                                                                                                                                                                                                                                                 |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Query resource exhaustion           | Deep recursive selections; wide root selections and alias counts; extreme list `limit` arguments where the SDL exposes them; bounded response-size and latency observations. Do not treat a single request as proof of denial-of-service risk.                                                                                |
+| Query resource exhaustion           | Implemented: deep selections and amount arguments. Remaining: wide root selections and bounded response-size/latency observations. Do not treat a single request as proof of denial-of-service risk.                                                                                                                          |
 | Batching and alias abuse            | Submit a small operation array and observe acceptance; check configured batch-size rejection; repeat a harmless root field under aliases; verify limits do not count only HTTP requests. Never batch credential guesses.                                                                                                      |
 | Schema discovery                    | Query `__schema` and `__type`; probe near-miss field names for suggestions; inspect validation/execution errors for schema details. Report exposure as context, not an automatic vulnerability.                                                                                                                               |
 | Object and field authorization      | Compare anonymous, low-privilege, and privileged access to sensitive fields; compare direct-ID and relationship/node access; test cross-object IDs; verify unauthorized mutation access. Requires caller-supplied test identities and fixture expectations.                                                                   |

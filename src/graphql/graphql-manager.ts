@@ -55,6 +55,7 @@ interface GraphQLOperationInfo {
 	fieldName: string;
 	query: string;
 	invalidQuery: string;
+	outputType: GraphQLOutputType;
 	arguments: GraphQLArgumentInfo[];
 }
 
@@ -144,6 +145,7 @@ export class GraphQLManager {
 					fieldName,
 					query,
 					invalidQuery,
+					outputType: field.type,
 					arguments: argumentsInfo,
 				});
 				apis.push(api);
@@ -266,6 +268,54 @@ export class GraphQLManager {
 				}
 			}
 
+			if (
+				this.configuration.suites.includes(
+					TestSuites.graphql_resource_exhaustion,
+				) &&
+				operation.kind === "query"
+			) {
+				const amountDepth = 8;
+				if (hasNestedObjectField(operation.outputType, amountDepth)) {
+					cases.push(
+						this.makeTest(
+							api,
+							`GraphQL selection depth over ${amountDepth} is rejected`,
+							this.makeQuery(
+								operation.kind,
+								operation.fieldName,
+								operation.arguments,
+								operation.outputType,
+								amountDepth,
+							),
+							validVariables,
+							true,
+						),
+					);
+				}
+				for (const argument of operation.arguments) {
+					const probe = amountProbeValue(
+						argument.type,
+						validVariables[argument.name],
+						argument.name,
+					);
+					if (probe.changed) {
+						const variables = {
+							...validVariables,
+							[argument.name]: probe.value,
+						};
+						cases.push(
+							this.makeTest(
+								api,
+								`GraphQL ${argument.name} amount above 1000 is rejected`,
+								operation.query,
+								variables,
+								true,
+							),
+						);
+					}
+				}
+			}
+
 			if (!cases.some(({ expectSuccess }) => expectSuccess)) {
 				CliManager.warn(
 					`No bounded valid GraphQL request generated for ${api.path}`,
@@ -344,6 +394,7 @@ export class GraphQLManager {
 		fieldName: string,
 		args: readonly { name: string; type: GraphQLInputType }[],
 		outputType: GraphQLOutputType,
+		selectionDepth = 2,
 	): string {
 		const operationName = `TrashPanda${kind === "query" ? "Query" : "Mutation"}${fieldName}`;
 		const definitions = args
@@ -354,7 +405,7 @@ export class GraphQLManager {
 			.join(", ");
 		const variables = definitions ? `(${definitions})` : "";
 		const callArguments = argumentsList ? `(${argumentsList})` : "";
-		return `${kind} ${operationName}${variables} { ${fieldName}${callArguments}${selectionSet(outputType, 0)} }`;
+		return `${kind} ${operationName}${variables} { ${fieldName}${callArguments}${selectionSet(outputType, 0, selectionDepth, selectionDepth > 2)} }`;
 	}
 
 	private async loadSchema(): Promise<GraphQLSchema> {
@@ -557,26 +608,110 @@ function invalidInputValue(type: GraphQLInputType): {
 	return { supported: false };
 }
 
-function selectionSet(type: GraphQLOutputType, depth: number): string {
+function selectionSet(
+	type: GraphQLOutputType,
+	depth: number,
+	maxDepth = 2,
+	narrow = false,
+): string {
 	const named = getNamedType(type);
 	if (isScalarType(named) || isEnumType(named)) return "";
-	if (depth >= 2 || isUnionType(named) || isInterfaceType(named)) {
+	if (depth >= maxDepth || isUnionType(named) || isInterfaceType(named)) {
 		return " { __typename }";
 	}
 	if (!isObjectType(named)) return "";
 
-	const fields = Object.entries(named.getFields())
-		.filter(
-			([name, field]) =>
-				!name.startsWith("__") &&
-				!field.args.some(
-					(argument) =>
-						isNonNullType(argument.type) && argument.defaultValue === undefined,
-				),
-		)
-		.slice(0, 8);
-	const selected = fields.map(
-		([name, field]) => `${name}${selectionSet(field.type, depth + 1)}`,
+	const fields = Object.entries(named.getFields()).filter(
+		([name, field]) =>
+			!name.startsWith("__") &&
+			!field.args.some(
+				(argument) =>
+					isNonNullType(argument.type) && argument.defaultValue === undefined,
+			),
 	);
+	if (narrow) {
+		const nestedFields = fields
+			.filter(([, field]) => isObjectType(getNamedType(field.type)))
+			.sort(
+				([, a], [, b]) =>
+					maxNestedDepth(b.type, maxDepth - depth - 1) -
+					maxNestedDepth(a.type, maxDepth - depth - 1),
+			);
+		const [name, field] = nestedFields[0] ?? [];
+		return name && field
+			? ` { __typename ${name}${selectionSet(field.type, depth + 1, maxDepth, true)} }`
+			: " { __typename }";
+	}
+	const selected = fields
+		.slice(0, 8)
+		.map(([name, field]) => `${name}${selectionSet(field.type, depth + 1)}`);
 	return ` { __typename${selected.length ? ` ${selected.join(" ")}` : ""} }`;
+}
+
+function maxNestedDepth(type: GraphQLOutputType, remaining: number): number {
+	const named = getNamedType(type);
+	if (remaining <= 0 || !isObjectType(named)) return 0;
+	return Math.max(
+		0,
+		...Object.values(named.getFields())
+			.filter(
+				(field) =>
+					!field.args.some(
+						(argument) =>
+							isNonNullType(argument.type) &&
+							argument.defaultValue === undefined,
+					),
+			)
+			.map(
+				(field) =>
+					(isObjectType(getNamedType(field.type)) ? 1 : 0) +
+					maxNestedDepth(field.type, remaining - 1),
+			),
+	);
+}
+
+function hasNestedObjectField(type: GraphQLOutputType, depth: number): boolean {
+	return maxNestedDepth(type, depth) >= depth;
+}
+
+function amountProbeValue(
+	type: GraphQLInputType,
+	value: unknown,
+	fieldName: string,
+): { changed: boolean; value: unknown } {
+	if (isNonNullType(type)) {
+		return amountProbeValue(type.ofType, value, fieldName);
+	}
+	if (isListType(type)) return { changed: false, value };
+	const named = getNamedType(type);
+	const amountFields = new Set([
+		"count",
+		"first",
+		"last",
+		"limit",
+		"pageSize",
+		"take",
+	]);
+	if (
+		amountFields.has(fieldName) &&
+		isScalarType(named) &&
+		named.name === "Int"
+	) {
+		return { changed: true, value: 1001 };
+	}
+	if (!isInputObjectType(named)) return { changed: false, value };
+	const input =
+		value && typeof value === "object"
+			? (value as Record<string, unknown>)
+			: {};
+	let changed = false;
+	const result = { ...input };
+	for (const [name, field] of Object.entries(named.getFields())) {
+		const probe = amountProbeValue(field.type, input[name], name);
+		if (probe.changed) {
+			result[name] = probe.value;
+			changed = true;
+		}
+	}
+	return { changed, value: result };
 }

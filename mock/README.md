@@ -4,7 +4,7 @@ Start the REST service with `pnpm mock` (default: `http://127.0.0.1:4317`). Its 
 
 Start the GraphQL service with `pnpm mock:graphql` (default: `http://127.0.0.1:4318`). Its local SDL is in [`schema.graphql`](schema.graphql). `pnpm test` exercises the GraphQL generator against this fixture; set `TRASHPANDA_XLARGE=1` to include the one-megabyte GraphQL variable test.
 
-The exported `createMockGraphQLServer(options)` test fixture also supports toggled security behavior: `maxDepth`, `maxAliases`, `maxBatchSize`, `introspectionEnabled`, `exposeSuggestions`, `requireAuth`, `enforceFieldAuth`, `vulnerableInjection`, `leakErrors`, and `delayMs`. Defaults are permissive and deterministic for normal integration tests. `incrementCounter` and `counter` provide a local stateful mutation/query pair; the mock stores state only in memory. Integration tests cover these modes without sending probes to external services.
+The exported `createMockGraphQLServer(options)` test fixture also supports toggled security behavior: `maxDepth`, `maxAliases`, `maxListAmount`, `maxBatchSize`, `introspectionEnabled`, `exposeSuggestions`, `requireAuth`, `enforceFieldAuth`, `vulnerableInjection`, `leakErrors`, and `delayMs`. Defaults are permissive and deterministic for normal integration tests. `incrementCounter` and `counter` provide a local stateful mutation/query pair; the mock stores state only in memory. Integration tests cover these modes without sending probes to external services.
 
 ## Correct boundary validation
 

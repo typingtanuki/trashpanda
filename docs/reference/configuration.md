@@ -14,6 +14,6 @@ Configuration is prompted interactively and optionally saved as `trashpanda-<pro
 | `loginEndpoint`, `loginPayload` | Login request endpoint and payload.                                                       |
 | `skip`                          | REST path or GraphQL operation-name substrings to exclude.                                |
 | `match`                         | When nonempty, REST path or GraphQL operation-name substrings to include.                 |
-| `suites`                        | Selected test-suite identifiers.                                                          |
+| `suites`                        | Selected test-suite identifiers, including opt-in `graphql_resource_exhaustion` probes.   |
 
 Saved JSON is plain text, but newly saved configurations clear the password. Older config files may still contain a password; inspect and remove it before sharing or committing. A blank password prompt can reuse a password from a loaded legacy config.

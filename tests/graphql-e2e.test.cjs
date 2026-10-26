@@ -184,6 +184,38 @@ test("GraphQL schema import gives an actionable error when introspection is disa
 	}
 });
 
+test("GraphQL resource-exhaustion suite creates bounded deep-query and amount probes", async () => {
+	const server = createMockGraphQLServer({ maxDepth: 4, maxListAmount: 100 });
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = configurationFor(server, [
+			"graphql_resource_exhaustion",
+		]);
+		const manager = new GraphQLManager(configuration);
+		const info = await manager.scanApis(["query.profile", "query.search"]);
+		const tests = manager.prepare(info);
+		for (const api of info.apis) {
+			const probes = tests[api.rootPath].post.filter((entry) =>
+				entry.name.startsWith("GraphQL selection depth"),
+			);
+			assert.equal(probes.length, 1);
+			assert.equal((await probes[0].executor("")).cause, null);
+		}
+		const searchApi = info.apis.find((api) =>
+			api.path.endsWith("query.search"),
+		);
+		const amountProbe = tests[searchApi.rootPath].post.find((entry) =>
+			entry.name.includes("amount above 1000"),
+		);
+		assert.ok(amountProbe);
+		assert.equal((await amountProbe.executor("")).cause, null);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+	}
+});
+
 test("GraphQL performance suite reports a slow operation", async () => {
 	const server = createMockGraphQLServer({ delayMs: 10 });
 	const directory = fs.mkdtempSync(

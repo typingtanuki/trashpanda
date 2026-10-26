@@ -47,6 +47,7 @@ function createMockGraphQLServer({
 	delayMs = 0,
 	maxDepth = Infinity,
 	maxAliases = Infinity,
+	maxListAmount = Infinity,
 	maxBatchSize = Infinity,
 	introspectionEnabled = true,
 	exposeSuggestions = true,
@@ -123,6 +124,9 @@ function createMockGraphQLServer({
 				batch.map(async (entry) => {
 					if (typeof entry?.query !== "string") {
 						return { errors: [{ message: "query is required" }] };
+					}
+					if (hasAmountAbove(entry.variables, maxListAmount)) {
+						return { errors: [{ message: "List amount limit exceeded" }] };
 					}
 					if (delayMs > 0) {
 						await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -221,6 +225,17 @@ function createMockGraphQLServer({
 				.end(JSON.stringify({ errors: [{ message: String(error) }] }));
 		}
 	});
+}
+
+function hasAmountAbove(value, maximum) {
+	if (!value || typeof value !== "object") return false;
+	for (const [key, item] of Object.entries(value)) {
+		if (["count", "first", "last", "limit", "pageSize", "take"].includes(key)) {
+			if (typeof item === "number" && item > maximum) return true;
+		}
+		if (hasAmountAbove(item, maximum)) return true;
+	}
+	return false;
 }
 
 function makeProfile(id, name = `User ${id}`) {

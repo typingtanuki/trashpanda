@@ -21,6 +21,7 @@ export enum TestSuites {
 	side_injection = "side_injection",
 	advanced_strings = "advanced_strings",
 	malformed_requests = "malformed_requests",
+	graphql_resource_exhaustion = "graphql_resource_exhaustion",
 }
 
 const configurationSchema = z
@@ -265,6 +266,13 @@ export async function interactiveConfiguration(): Promise<{
 				name: "Malformed Requests",
 				value: TestSuites.malformed_requests,
 				checked: defaults.suites.includes(TestSuites.malformed_requests),
+			},
+			{
+				name: "GraphQL resource-exhaustion limits",
+				value: TestSuites.graphql_resource_exhaustion,
+				checked: defaults.suites.includes(
+					TestSuites.graphql_resource_exhaustion,
+				),
 			},
 		],
 	});
