@@ -10,6 +10,7 @@ export async function getToken(
 	const config: RequestInit = {
 		method: "POST",
 		headers,
+		signal: AbortSignal.timeout(30_000),
 	};
 
 	headers["content-type"] = "application/json; charset=utf-8";

@@ -74,7 +74,7 @@ export async function rest(
 			break;
 		} catch (error) {
 			lastError = error;
-			await sleep(100);
+			if (retries > 0) await sleep(100 * (31 - retries));
 			CliManager.warn("Connection issue, retrying");
 			CliManager.warn(safeStringify(error));
 		}

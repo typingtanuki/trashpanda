@@ -210,7 +210,10 @@ export async function interactiveConfiguration(): Promise<{
 	};
 
 	if (save) {
-		fs.writeFileSync(configFile, safeStringify(response, null, 4));
+		fs.writeFileSync(
+			configFile,
+			safeStringify({ ...response, password: "" }, null, 4),
+		);
 	}
 
 	FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
