@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { DataGenerator, DataGeneratorProperties } from "../data-generator";
 import type { TrackingValue } from "../possible-values";
 import { Series } from "../series";
@@ -77,13 +79,15 @@ export class EnumDataGenerator<V> implements DataGenerator<V> {
 				properties.suites,
 			),
 		];
-		const enumValues = new Set(
-			(properties.parameter.schema?.enum ?? []).map(String),
-		);
+		const enumValues = properties.parameter.schema?.enum ?? [];
 
 		const out: TrackingValue<unknown>[] = [];
 		for (const value of base) {
-			if (!enumValues.has(String(value.value))) {
+			if (
+				!enumValues.some((enumValue) =>
+					isDeepStrictEqual(enumValue, value.value),
+				)
+			) {
 				out.push(value);
 			}
 		}

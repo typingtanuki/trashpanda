@@ -422,6 +422,205 @@ test("repeated failure causes are warned after their first occurrence", async ()
 	assert.equal(warnings.length, 1);
 });
 
+test("numeric generation includes exact bounds and adjacent invalid values", () => {
+	const { makeValidValues } = require("../dist/generators/valid-generator.js");
+	const {
+		makeInvalidValues,
+	} = require("../dist/generators/invalid-generator.js");
+	const {
+		ParameterLocation,
+	} = require("../dist/generators/generator-configuration.js");
+	const parameter = {
+		name: "count",
+		schema: { type: "integer", minimum: 1, maximum: 10 },
+	};
+	const configuration = {
+		parameterLocation: ParameterLocation.Body,
+		refs: {},
+		suites: [],
+	};
+	const valid = makeValidValues(parameter, configuration, 0).map(
+		({ value }) => value,
+	);
+	const invalid = makeInvalidValues(parameter, configuration, 0).map(
+		({ value }) => value,
+	);
+	assert.ok(valid.includes(1));
+	assert.ok(valid.includes(10));
+	assert.ok(invalid.includes(0));
+	assert.ok(invalid.includes(11));
+});
+
+test("string patterns split valid and invalid generated values", () => {
+	const { makeValidValues } = require("../dist/generators/valid-generator.js");
+	const {
+		makeInvalidValues,
+	} = require("../dist/generators/invalid-generator.js");
+	const {
+		ParameterLocation,
+	} = require("../dist/generators/generator-configuration.js");
+	const parameter = {
+		name: "slug",
+		schema: { type: "string", pattern: "^[a-z]+$" },
+	};
+	const configuration = {
+		parameterLocation: ParameterLocation.Body,
+		refs: {},
+		suites: [],
+	};
+	const valid = makeValidValues(parameter, configuration, 0).map(
+		({ value }) => value,
+	);
+	const invalid = makeInvalidValues(parameter, configuration, 0).map(
+		({ value }) => value,
+	);
+	assert.ok(valid.length > 0);
+	assert.ok(
+		valid.every((value) => new RegExp(parameter.schema.pattern).test(value)),
+	);
+	assert.ok(
+		invalid.some(
+			(value) =>
+				typeof value === "string" &&
+				!new RegExp(parameter.schema.pattern).test(value),
+		),
+	);
+});
+
+test("nullable and non-nullable schemas generate null in the right set", () => {
+	const { makeValidValues } = require("../dist/generators/valid-generator.js");
+	const {
+		makeInvalidValues,
+	} = require("../dist/generators/invalid-generator.js");
+	const {
+		ParameterLocation,
+	} = require("../dist/generators/generator-configuration.js");
+	const configuration = {
+		parameterLocation: ParameterLocation.Body,
+		refs: {},
+		suites: [],
+	};
+	const values = (nullable) => ({
+		valid: makeValidValues(
+			{ name: "value", schema: { type: "string", nullable } },
+			configuration,
+			0,
+		),
+		invalid: makeInvalidValues(
+			{ name: "value", schema: { type: "string", nullable } },
+			configuration,
+			0,
+		),
+	});
+	const nullableValues = values(true);
+	assert.ok(nullableValues.valid.some(({ value }) => value === null));
+	assert.ok(!nullableValues.invalid.some(({ value }) => value === null));
+	const requiredValues = values(false);
+	assert.ok(!requiredValues.valid.some(({ value }) => value === null));
+	assert.ok(requiredValues.invalid.some(({ value }) => value === null));
+});
+
+test("array generation covers exact min/max lengths and adjacent invalid lengths", () => {
+	const {
+		ArrayDataGenerator,
+	} = require("../dist/generators/type/array-data-generator.js");
+	const generator = new ArrayDataGenerator();
+	const properties = {
+		parameter: {
+			name: "tags",
+			schema: {
+				type: "array",
+				minItems: 2,
+				maxItems: 3,
+				items: { type: "string", enum: ["x"] },
+			},
+		},
+		config: { parameterLocation: "Body", refs: {}, suites: [] },
+		refs: {},
+		depth: 0,
+		suites: [],
+	};
+	const lengths = (values) => values.map(({ value }) => value.length);
+	assert.ok(lengths(generator.makeValid(properties)).includes(2));
+	assert.ok(lengths(generator.makeValid(properties)).includes(3));
+	assert.ok(lengths(generator.makeInvalid(properties)).includes(1));
+	assert.ok(lengths(generator.makeInvalid(properties)).includes(4));
+});
+
+test("additionalProperties generates valid values and rejection cases", () => {
+	const {
+		ObjectDataGenerator,
+	} = require("../dist/generators/type/object-data-generator.js");
+	const generator = new ObjectDataGenerator();
+	const properties = (additionalProperties) => ({
+		parameter: {
+			name: "record",
+			schema: {
+				type: "object",
+				properties: { name: { type: "string", enum: ["x"] } },
+				additionalProperties,
+			},
+		},
+		config: { parameterLocation: "Body", refs: {}, suites: [] },
+		refs: {},
+		depth: 0,
+		suites: [],
+	});
+	assert.ok(
+		generator
+			.makeValid(properties(true))
+			.some(({ value }) => Object.keys(value).length > 1),
+	);
+	assert.ok(
+		generator
+			.makeInvalid(properties(false))
+			.some(({ value }) => Object.keys(value).length > 1),
+	);
+	const schemaProperties = {
+		parameter: {
+			name: "record",
+			schema: {
+				type: "object",
+				properties: {},
+				propertyNames: { type: "string", enum: ["extra"] },
+				additionalProperties: { type: "string", enum: ["allowed"] },
+			},
+		},
+		config: { parameterLocation: "Body", refs: {}, suites: [] },
+		refs: {},
+		depth: 0,
+		suites: [],
+	};
+	assert.ok(
+		generator
+			.makeValid(schemaProperties)
+			.some(({ value }) => value.extra === "allowed"),
+	);
+	assert.ok(
+		generator
+			.makeInvalid(schemaProperties)
+			.some(
+				({ value }) =>
+					Object.hasOwn(value, "extra") && value.extra !== "allowed",
+			),
+	);
+});
+
+test("enum rejection uses JSON value types rather than string coercion", () => {
+	const {
+		makeInvalidValues,
+	} = require("../dist/generators/invalid-generator.js");
+	const {
+		ParameterLocation,
+	} = require("../dist/generators/generator-configuration.js");
+	const invalid = makeInvalidValues(
+		{ name: "value", schema: { type: "string", enum: ["12"] } },
+		{ parameterLocation: ParameterLocation.Body, refs: {}, suites: [] },
+		0,
+	);
+	assert.ok(invalid.some(({ value }) => value === 12));
+});
+
 test("date-time generator honors schema length bounds", () => {
 	const {
 		StringDateTimeDataGenerator,

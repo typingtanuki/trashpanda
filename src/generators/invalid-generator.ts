@@ -5,6 +5,7 @@ import {
 import type { PossibleValues, TrackingValue } from "./possible-values";
 import { AllGenerators, limitVariations } from "./valid-generator";
 import { CliManager } from "../utils/cli-manager";
+import { Series } from "./series";
 import { filterPayloadSize } from "./utils/filter-payload-size";
 import { reTrack } from "./utils/re-track.ts";
 import type { ParameterDescription } from "../schema/parameter-description";
@@ -89,6 +90,31 @@ export function makeInvalidValues<T>(
 			);
 			break;
 		}
+	}
+
+	const pattern = parameter.schema?.pattern;
+	if (parameter.schema?.type === "string" && pattern) {
+		try {
+			const expression = new RegExp(pattern);
+			matchingValues = matchingValues.filter(
+				({ value }) => typeof value !== "string" || !expression.test(value),
+			);
+		} catch {
+			CliManager.warn(`Ignoring invalid schema pattern for ${parameter.name}`);
+		}
+	}
+
+	if (
+		parameter.schema?.nullable !== true &&
+		parameter.schema?.type !== undefined &&
+		!matchingValues.some(({ value }) => value === null)
+	) {
+		matchingValues.push({
+			value: null as T,
+			pathOfInterest: parameter.name,
+			reasonOfInterest: "Null for non-nullable schema",
+			series: Series.WrongType,
+		});
 	}
 
 	if (!matched) {

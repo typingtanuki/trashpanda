@@ -72,7 +72,7 @@ export class ArrayDataGenerator<V> implements DataGenerator<V[]> {
 		});
 
 		// Add arrays every 10 items until max length
-		while (i < maxLength - 1) {
+		while (i < maxLength) {
 			i++;
 			current.value.push(pickOne(possible).value);
 			if (i % 10 === 0) {

@@ -140,6 +140,30 @@ export function makeValidValues<T>(
 		}
 	}
 
+	const pattern = parameter.schema?.pattern;
+	if (parameter.schema?.type === "string" && pattern) {
+		try {
+			const expression = new RegExp(pattern);
+			matchingValues = matchingValues.filter(
+				({ value }) => typeof value === "string" && expression.test(value),
+			);
+		} catch {
+			CliManager.warn(`Ignoring invalid schema pattern for ${parameter.name}`);
+		}
+	}
+
+	if (
+		parameter.schema?.nullable &&
+		!matchingValues.some(({ value }) => value === null)
+	) {
+		matchingValues.push({
+			value: null as T,
+			pathOfInterest: parameter.name,
+			reasonOfInterest: "Nullable",
+			series: Series.ValidCornerCase,
+		});
+	}
+
 	if (!matched) {
 		CliManager.log("No generator found for valid value generation:");
 		CliManager.log({

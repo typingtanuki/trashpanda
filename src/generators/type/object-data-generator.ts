@@ -28,6 +28,10 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
 		);
 		const additional = properties.parameter.schema?.additionalProperties;
 		if (additional) {
+			const additionalSchema =
+				typeof additional === "boolean"
+					? { type: TypeType.Unknown }
+					: additional;
 			const propertyNames = properties.parameter.schema?.propertyNames;
 			if (propertyNames) {
 				const validProperties = makeValidValues(
@@ -41,10 +45,10 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
 					properties.depth + 1,
 				);
 				for (const valid of validProperties) {
-					propertyMap.push([valid.value as string, additional]);
+					propertyMap.push([valid.value as string, additionalSchema]);
 				}
 			} else {
-				propertyMap.push([randomUUID(), additional]);
+				propertyMap.push([randomUUID(), additionalSchema]);
 			}
 		}
 
@@ -157,9 +161,13 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
 		const additional = properties.parameter.schema?.additionalProperties;
 		const propertyNames = properties.parameter.schema?.propertyNames;
 		if (additional && propertyNames) {
+			const additionalSchema =
+				typeof additional === "boolean"
+					? { type: TypeType.Unknown }
+					: additional;
 			const validValues = makeValidValues(
 				{
-					schema: resolveSchemaStrict(additional, properties.refs),
+					schema: resolveSchemaStrict(additionalSchema, properties.refs),
 					name: "value",
 					in: "data",
 					required: true,
@@ -168,6 +176,38 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
 				properties.depth + 1,
 			);
 			if (validValues.length > 0) {
+				const validNames = makeValidValues(
+					{
+						schema: resolveSchemaStrict(propertyNames, properties.refs),
+						name: "key",
+						in: "data",
+						required: true,
+					},
+					properties.config,
+					properties.depth + 1,
+				);
+				const invalidValues = makeInvalidValues(
+					{
+						schema: resolveSchemaStrict(additionalSchema, properties.refs),
+						name: "value",
+						in: "data",
+						required: true,
+					},
+					properties.config,
+					properties.depth + 1,
+				);
+				validNames.forEach((validName, index) => {
+					const invalidValue = invalidValues[index % invalidValues.length];
+					if (!invalidValue) return;
+					out.push({
+						value: {
+							[String(validName.value)]: invalidValue.value,
+						} as V,
+						pathOfInterest: String(validName.value),
+						reasonOfInterest: `Invalid additional property value: ${invalidValue.reasonOfInterest}`,
+						series: Series.Invalid,
+					});
+				});
 				const invalidNames = makeInvalidValues(
 					{
 						schema: resolveSchemaStrict(propertyNames, properties.refs),
@@ -188,6 +228,18 @@ export class ObjectDataGenerator<V> implements DataGenerator<V> {
 						reasonOfInterest: `Invalid property name: ${invalidName.reasonOfInterest}`,
 						series: Series.Invalid,
 					});
+				});
+			}
+		}
+		if (additional === false) {
+			for (const valid of this.makeValid(properties)) {
+				out.push({
+					...valid,
+					value: {
+						...(valid.value as Record<string, unknown>),
+						[randomUUID()]: "extra",
+					} as V,
+					reasonOfInterest: "Additional property is not allowed",
 				});
 			}
 		}

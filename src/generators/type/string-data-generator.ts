@@ -4,6 +4,7 @@ import type { WildType } from "../../utils/data-builder";
 import type { DataGenerator, DataGeneratorProperties } from "../data-generator";
 import type { TrackingValue } from "../possible-values";
 import { invalidStrings } from "../utils/invalid-strings";
+import { allStrings } from "../utils/strings/all-strings";
 import { validStrings } from "../utils/valid-strings";
 
 export class StringDataGenerator implements DataGenerator<string> {
@@ -58,7 +59,7 @@ export class StringDataGenerator implements DataGenerator<string> {
 				properties.suites,
 			);
 		}
-		return invalidStrings(
+		const invalid = invalidStrings(
 			properties.parameter.name,
 			properties.config,
 			minLength,
@@ -66,5 +67,24 @@ export class StringDataGenerator implements DataGenerator<string> {
 			trimmed,
 			properties.suites,
 		);
+		if (!properties.parameter.schema?.pattern) return invalid;
+
+		try {
+			const pattern = new RegExp(properties.parameter.schema.pattern);
+			const patternFailures = allStrings(
+				properties.parameter.name,
+				minLength,
+				maxLength,
+				properties.suites,
+			).filter(
+				({ value }) =>
+					value.length >= (minLength ?? 0) &&
+					value.length <= (maxLength ?? Number.POSITIVE_INFINITY) &&
+					!pattern.test(value),
+			);
+			return [...invalid, ...patternFailures];
+		} catch {
+			return invalid;
+		}
 	}
 }
