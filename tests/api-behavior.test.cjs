@@ -69,6 +69,41 @@ test("oversized response bodies are rejected without buffering the full body", a
 	}
 });
 
+test("GET failures keep all retries and use increasing delays", async () => {
+	const originalFetch = global.fetch;
+	const originalSleep = require("../dist/utils/test-runner.js").sleep;
+	const originalWarn = CliManager.warn;
+	const delays = [];
+	let attempts = 0;
+	global.fetch = async () => {
+		attempts++;
+		throw new Error("offline");
+	};
+	require("../dist/utils/test-runner.js").sleep = async (delay) => {
+		delays.push(delay);
+	};
+	CliManager.warn = () => {};
+	try {
+		const result = await rest(
+			"http://localhost",
+			null,
+			{ method: "GET", path: "/items" },
+			{ value: null },
+		);
+		assert.equal(attempts, 30);
+		assert.deepEqual(
+			delays,
+			Array.from({ length: 29 }, (_, i) => 200 + i * 100),
+		);
+		assert.equal(result.status, -1);
+		assert.equal(result.responseText, "No response");
+	} finally {
+		global.fetch = originalFetch;
+		require("../dist/utils/test-runner.js").sleep = originalSleep;
+		CliManager.warn = originalWarn;
+	}
+});
+
 test("authorization is redacted in exported request headers", () => {
 	assert.deepEqual(
 		redactHeaders({
