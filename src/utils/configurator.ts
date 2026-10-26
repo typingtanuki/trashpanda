@@ -26,6 +26,7 @@ export enum TestSuites {
 	graphql_schema_discovery = "graphql_schema_discovery",
 	graphql_authorization = "graphql_authorization",
 	graphql_mutation_safety = "graphql_mutation_safety",
+	graphql_injection_errors = "graphql_injection_errors",
 }
 
 const configurationSchema = z
@@ -387,6 +388,11 @@ export async function interactiveConfiguration(): Promise<{
 				name: "GraphQL mutation safety (state changing)",
 				value: TestSuites.graphql_mutation_safety,
 				checked: defaults.suites.includes(TestSuites.graphql_mutation_safety),
+			},
+			{
+				name: "GraphQL backend injection and error disclosure",
+				value: TestSuites.graphql_injection_errors,
+				checked: defaults.suites.includes(TestSuites.graphql_injection_errors),
 			},
 		],
 	});

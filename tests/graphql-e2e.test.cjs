@@ -431,6 +431,48 @@ test("GraphQL mutation safety is explicit and verifies read-only and state-chang
 	}
 });
 
+test("GraphQL injection probes use variables and only report conspicuous backend errors", async () => {
+	for (const [options, hasLeak] of [
+		[{}, false],
+		[{ vulnerableInjection: true, leakErrors: true }, true],
+	]) {
+		const server = createMockGraphQLServer(options);
+		try {
+			await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+			const configuration = configurationFor(server, [
+				"graphql_injection_errors",
+			]);
+			const manager = new GraphQLManager(configuration);
+			const info = await manager.scanApis(["query.search"]);
+			const probes = manager
+				.prepare(info)
+				[info.apis[0].rootPath].post.filter(
+					(entry) =>
+						entry.name.startsWith("GraphQL ") &&
+						entry.name.endsWith("injection/error observation"),
+				);
+			assert.equal(probes.length, 4);
+			const results = await Promise.all(
+				probes.map((entry) => entry.executor("")),
+			);
+			assert.deepEqual(
+				results.map((result) => result.cause),
+				[null, null, null, null],
+			);
+			assert.equal(
+				results.some((result) =>
+					/may expose backend implementation details/i.test(result.observation),
+				),
+				hasLeak,
+			);
+		} finally {
+			await new Promise((resolve, reject) =>
+				server.close((error) => (error ? reject(error) : resolve())),
+			);
+		}
+	}
+});
+
 test("GraphQL performance suite reports a slow operation", async () => {
 	const server = createMockGraphQLServer({ delayMs: 10 });
 	const directory = fs.mkdtempSync(

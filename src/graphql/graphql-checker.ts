@@ -17,7 +17,7 @@ export async function checkGraphQL(
 	expectGraphQLErrors: boolean | "observe",
 	configuration: TrashPandaConfiguration,
 	rawBody = false,
-	observationKind?: "schema" | "suggestion",
+	observationKind?: "schema" | "suggestion" | "injection",
 ): Promise<ApiResponseDetails> {
 	const requestApi = {
 		...api,
@@ -78,9 +78,18 @@ export async function checkGraphQL(
 				: "GraphQL schema introspection was rejected or returned no schema details.";
 		} else {
 			const errors = safeStringify(graphQLErrors ?? parsedResponse);
-			observation = /Did you mean/i.test(errors)
-				? "GraphQL validation errors include field suggestions; schema fields may be enumerable."
-				: "The unknown-field probe returned no field suggestion.";
+			if (observationKind === "suggestion") {
+				observation = /Did you mean/i.test(errors)
+					? "GraphQL validation errors include field suggestions; schema fields may be enumerable."
+					: "The unknown-field probe returned no field suggestion.";
+			} else {
+				observation =
+					/stacktrace|stack trace|traceback|SQL syntax|database error|driver error|at .+:[0-9]+/i.test(
+						errors,
+					)
+						? "GraphQL errors may expose backend implementation details; review the returned error response."
+						: "No common backend-error disclosure signature was detected; this does not rule out injection.";
+			}
 		}
 	} else if (
 		!["application/json", "application/graphql-response+json"].includes(

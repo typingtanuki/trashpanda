@@ -290,6 +290,44 @@ export class GraphQLManager {
 
 			if (
 				this.configuration.suites.includes(
+					TestSuites.graphql_injection_errors,
+				) &&
+				operation.kind === "query"
+			) {
+				for (const [label, payload] of [
+					["SQL-like", "' OR '1'='1' --"],
+					["NoSQL-like", '{"$ne":null}'],
+					["command-separator", ";"],
+					["template-like", "{{7*7}}"],
+				] as const) {
+					const variables = { ...validVariables };
+					let changed = false;
+					for (const argument of operation.arguments) {
+						const probe = injectionProbeValue(
+							argument.type,
+							variables[argument.name],
+							payload,
+						);
+						if (probe.changed) {
+							variables[argument.name] = probe.value;
+							changed = true;
+						}
+					}
+					if (changed) {
+						cases.push(
+							this.makeObservationTest(
+								api,
+								`GraphQL ${label} injection/error observation`,
+								{ query: operation.query, variables },
+								"injection",
+							),
+						);
+					}
+				}
+			}
+
+			if (
+				this.configuration.suites.includes(
 					TestSuites.graphql_resource_exhaustion,
 				) &&
 				operation.kind === "query"
@@ -692,7 +730,7 @@ export class GraphQLManager {
 		api: Api,
 		name: string,
 		request: unknown,
-		kind: "schema" | "suggestion",
+		kind: "schema" | "suggestion" | "injection",
 	): Test {
 		const body = {
 			value: request,
@@ -1071,6 +1109,54 @@ function authorizationProbeShapeError(
 		}
 	}
 	return false;
+}
+
+function injectionProbeValue(
+	type: GraphQLInputType,
+	value: unknown,
+	payload: string,
+	depth = 0,
+): { changed: boolean; value: unknown } {
+	if (depth >= 4) return { changed: false, value };
+	if (isNonNullType(type)) {
+		return injectionProbeValue(type.ofType, value, payload, depth + 1);
+	}
+	if (isListType(type)) {
+		const values = Array.isArray(value)
+			? value
+			: [sampleInputValue(type.ofType)];
+		let changed = false;
+		const items = values.map((item) => {
+			const probe = injectionProbeValue(type.ofType, item, payload, depth + 1);
+			changed ||= probe.changed;
+			return probe.value;
+		});
+		return { changed, value: items };
+	}
+	const named = getNamedType(type);
+	if (isScalarType(named) && ["String", "ID"].includes(named.name)) {
+		return { changed: true, value: payload };
+	}
+	if (!isInputObjectType(named)) return { changed: false, value };
+	const input =
+		value && typeof value === "object"
+			? (value as Record<string, unknown>)
+			: {};
+	let changed = false;
+	const result = { ...input };
+	for (const [name, field] of Object.entries(named.getFields())) {
+		const probe = injectionProbeValue(
+			field.type,
+			input[name],
+			payload,
+			depth + 1,
+		);
+		if (probe.changed) {
+			result[name] = probe.value;
+			changed = true;
+		}
+	}
+	return { changed, value: result };
 }
 
 function amountProbeValue(
