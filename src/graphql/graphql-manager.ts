@@ -19,6 +19,7 @@ import {
 	type GraphQLOutputType,
 	type GraphQLSchema,
 	type IntrospectionQuery,
+	type SelectionSetNode,
 } from "graphql";
 
 import { MAX_PAYLOAD } from "../generators/utils/filter-payload-size";
@@ -69,6 +70,9 @@ export class GraphQLManager {
 	async scanApis(args: string[]): Promise<ApiInfo> {
 		this.schema = await this.loadSchema();
 		this.schemaDiscoveryApiPath = undefined;
+		if (this.configuration.suites.includes(TestSuites.graphql_authorization)) {
+			this.validateAuthorizationProbes();
+		}
 		const schemaErrors = validateSchema(this.schema);
 		if (schemaErrors.length) {
 			throw new Error(
@@ -345,6 +349,25 @@ export class GraphQLManager {
 			}
 
 			if (
+				this.configuration.suites.includes(TestSuites.graphql_authorization) &&
+				api.path === this.schemaDiscoveryApiPath
+			) {
+				for (const probe of this.configuration.graphqlAuthorizationProbes ??
+					[]) {
+					cases.push(
+						this.makeTest(
+							api,
+							`GraphQL authorization ${probe.name} (${probe.identity})`,
+							probe.query,
+							probe.variables ?? {},
+							probe.expected === "reject",
+							probe.identity === "anonymous" ? "" : undefined,
+						),
+					);
+				}
+			}
+
+			if (
 				this.configuration.suites.includes(
 					TestSuites.graphql_schema_discovery,
 				) &&
@@ -442,6 +465,50 @@ export class GraphQLManager {
 				checkGraphQL(api, token, request, body, true, this.configuration),
 			errors: [],
 		};
+	}
+
+	private validateAuthorizationProbes(): void {
+		for (const probe of this.configuration.graphqlAuthorizationProbes ?? []) {
+			let document: ReturnType<typeof parse>;
+			try {
+				document = parse(probe.query);
+			} catch {
+				throw new Error(
+					`Invalid GraphQL authorization probe ${probe.name}: malformed document`,
+				);
+			}
+			const operations = document.definitions.filter(
+				(definition) => definition.kind === "OperationDefinition",
+			);
+			const operation = operations[0];
+			if (
+				document.definitions.length !== 1 ||
+				operations.length !== 1 ||
+				!operation ||
+				operation.operation !== "query"
+			) {
+				throw new Error(
+					`GraphQL authorization probe ${probe.name} must contain exactly one read-only query`,
+				);
+			}
+			if (authorizationProbeShapeError(operation.selectionSet)) {
+				throw new Error(
+					`GraphQL authorization probe ${probe.name} exceeds the query depth/size limits`,
+				);
+			}
+			const variables = probe.variables ?? {};
+			if (safeStringify({ query: probe.query, variables }).length > 16_384) {
+				throw new Error(
+					`GraphQL authorization probe ${probe.name} exceeds the 16 KiB request limit`,
+				);
+			}
+			const errors = validate(this.schema as GraphQLSchema, document);
+			if (errors.length) {
+				throw new Error(
+					`Invalid GraphQL authorization probe ${probe.name}: ${errors.map(({ message }) => message).join("; ")}`,
+				);
+			}
+		}
 	}
 
 	private makeObservationTest(
@@ -792,6 +859,30 @@ function maxNestedDepth(type: GraphQLOutputType, remaining: number): number {
 
 function hasNestedObjectField(type: GraphQLOutputType, depth: number): boolean {
 	return maxNestedDepth(type, depth) >= depth;
+}
+
+function authorizationProbeShapeError(
+	selectionSet: SelectionSetNode,
+	depth = 0,
+	counts = { fields: 0, aliases: 0 },
+): boolean {
+	if (depth > 16) return true;
+	for (const selection of selectionSet.selections) {
+		if (selection.kind === "FragmentSpread") return true;
+		if (selection.kind === "Field") {
+			counts.fields += 1;
+			if (selection.alias) counts.aliases += 1;
+			if (counts.fields > 100 || counts.aliases > 20) return true;
+		}
+		if (
+			(selection.kind === "Field" || selection.kind === "InlineFragment") &&
+			selection.selectionSet &&
+			authorizationProbeShapeError(selection.selectionSet, depth + 1, counts)
+		) {
+			return true;
+		}
+	}
+	return false;
 }
 
 function amountProbeValue(

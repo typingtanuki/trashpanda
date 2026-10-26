@@ -136,6 +136,39 @@ test("configuration validation rejects malformed fields and non-HTTP URLs", () =
 			introspectSchema: true,
 		},
 	);
+	const authorizationProbe = {
+		name: "anonymous profile access",
+		query: "query($id: ID!) { profile(id: $id) { id } }",
+		variables: { id: "2" },
+		identity: "anonymous",
+		expected: "reject",
+	};
+	assert.deepEqual(
+		parseConfiguration({
+			...valid,
+			protocol: "graphql",
+			schema: "schema.graphql",
+			hasAuth: true,
+			suites: ["graphql_authorization"],
+			graphqlAuthorizationProbes: [authorizationProbe],
+		}),
+		{
+			...valid,
+			protocol: "graphql",
+			schema: "schema.graphql",
+			hasAuth: true,
+			suites: ["graphql_authorization"],
+			graphqlAuthorizationProbes: [authorizationProbe],
+		},
+	);
+	assert.throws(() =>
+		parseConfiguration({
+			...valid,
+			protocol: "graphql",
+			schema: "schema.graphql",
+			suites: ["graphql_authorization"],
+		}),
+	);
 	assert.throws(() => parseConfiguration({ ...valid, protocol: "graphql" }));
 	assert.throws(() => parseConfiguration({ ...valid, skip: "not-an-array" }));
 	assert.throws(() =>

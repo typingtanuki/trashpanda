@@ -24,6 +24,7 @@ export enum TestSuites {
 	graphql_resource_exhaustion = "graphql_resource_exhaustion",
 	graphql_batching = "graphql_batching",
 	graphql_schema_discovery = "graphql_schema_discovery",
+	graphql_authorization = "graphql_authorization",
 }
 
 const configurationSchema = z
@@ -32,6 +33,17 @@ const configurationSchema = z
 		swagger: z.string().optional(),
 		schema: z.string().optional(),
 		introspectSchema: z.boolean().optional(),
+		graphqlAuthorizationProbes: z
+			.array(
+				z.object({
+					name: z.string().min(1),
+					query: z.string().min(1),
+					variables: z.record(z.string(), z.unknown()).optional(),
+					identity: z.enum(["anonymous", "configured"]),
+					expected: z.enum(["allow", "reject"]),
+				}),
+			)
+			.optional(),
 		api: z
 			.string()
 			.url()
@@ -59,6 +71,28 @@ const configurationSchema = z
 				path: ["schema"],
 				message:
 					"Set a local GraphQL SDL schema path or enable endpoint introspection",
+			});
+		}
+		if (
+			configuration.suites.some((suite) => suite.startsWith("graphql_")) &&
+			configuration.protocol !== "graphql"
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["suites"],
+				message: "GraphQL-specific test suites require protocol=graphql",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.graphql_authorization) &&
+			(!configuration.graphqlAuthorizationProbes?.length ||
+				!configuration.hasAuth)
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["graphqlAuthorizationProbes"],
+				message:
+					"GraphQL authorization checks require configured authentication and explicit probe expectations",
 			});
 		}
 		if (
@@ -95,6 +129,13 @@ export interface TrashPandaConfiguration {
 	swagger?: string;
 	schema?: string;
 	introspectSchema?: boolean;
+	graphqlAuthorizationProbes?: Array<{
+		name: string;
+		query: string;
+		variables?: Record<string, unknown>;
+		identity: "anonymous" | "configured";
+		expected: "allow" | "reject";
+	}>;
 	api: string;
 	user: string;
 	password: string;
@@ -286,8 +327,26 @@ export async function interactiveConfiguration(): Promise<{
 				value: TestSuites.graphql_schema_discovery,
 				checked: defaults.suites.includes(TestSuites.graphql_schema_discovery),
 			},
+			{
+				name: "GraphQL object and field authorization",
+				value: TestSuites.graphql_authorization,
+				checked: defaults.suites.includes(TestSuites.graphql_authorization),
+			},
 		],
 	});
+
+	let graphqlAuthorizationProbes = defaults.graphqlAuthorizationProbes ?? [];
+	if (
+		protocol === "graphql" &&
+		suites.includes(TestSuites.graphql_authorization)
+	) {
+		const probes = await input({
+			message:
+				"GraphQL authorization probes (JSON array; see the configuration reference):",
+			default: safeStringify(graphqlAuthorizationProbes),
+		});
+		graphqlAuthorizationProbes = JSON.parse(probes);
+	}
 
 	const save = await confirm({
 		message: "Save configuration ?",
@@ -299,6 +358,7 @@ export async function interactiveConfiguration(): Promise<{
 		swagger,
 		schema,
 		introspectSchema,
+		graphqlAuthorizationProbes,
 		api,
 		user,
 		password: blankToUndefined(password) ?? defaults.password,
@@ -322,7 +382,7 @@ export async function interactiveConfiguration(): Promise<{
 
 	return {
 		projectName,
-		config: response,
+		config: parseConfiguration(response),
 	};
 }
 

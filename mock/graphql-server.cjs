@@ -44,6 +44,7 @@ function queryShapeErrors(document, { maxDepth, maxAliases }) {
 function createMockGraphQLServer({
 	requireAuth = false,
 	enforceFieldAuth = false,
+	enforceObjectAuth = false,
 	delayMs = 0,
 	maxDepth = Infinity,
 	maxAliases = Infinity,
@@ -193,6 +194,16 @@ function createMockGraphQLServer({
 						rootValue,
 						contextValue,
 						fieldResolver: (source, args, context, info) => {
+							if (
+								enforceObjectAuth &&
+								source &&
+								typeof source === "object" &&
+								"id" in source &&
+								source.id !== "1" &&
+								context.role !== "ADMIN"
+							) {
+								throw new Error("Forbidden");
+							}
 							if (info.fieldName === "privateNotes") {
 								if (enforceFieldAuth && context.role !== "ADMIN") {
 									throw new Error("Forbidden");
@@ -244,7 +255,7 @@ function makeProfile(id, name = `User ${id}`) {
 		name: name ?? `User ${id}`,
 		role: "USER",
 		contact: { email: `user-${id}@example.test` },
-		friend: null,
+		friend: String(id) === "1" ? makeProfile("2") : null,
 	};
 }
 

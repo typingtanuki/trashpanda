@@ -286,6 +286,85 @@ test("GraphQL schema-discovery suite reports observations without failing accept
 	}
 });
 
+test("GraphQL authorization probes compare anonymous and configured identities safely", async () => {
+	const server = createMockGraphQLServer({
+		enforceFieldAuth: true,
+		enforceObjectAuth: true,
+	});
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = {
+			...configurationFor(server, ["graphql_authorization"]),
+			hasAuth: true,
+			graphqlAuthorizationProbes: [
+				{
+					name: "anonymous cannot read private field",
+					query: '{ profile(id: "1") { privateNotes } }',
+					identity: "anonymous",
+					expected: "reject",
+				},
+				{
+					name: "configured identity can read owned object",
+					query: '{ profile(id: "1") { id } }',
+					identity: "configured",
+					expected: "allow",
+				},
+				{
+					name: "direct ID access to another object is denied",
+					query: '{ node(id: "2") { id } }',
+					identity: "configured",
+					expected: "reject",
+				},
+				{
+					name: "relationship edge enforces object access",
+					query: '{ profile(id: "1") { friend { id } } }',
+					identity: "configured",
+					expected: "reject",
+				},
+			],
+		};
+		const manager = new GraphQLManager(configuration);
+		const info = await manager.scanApis(["query.profile"]);
+		const tests = manager
+			.prepare(info)
+			[info.apis[0].rootPath].post.filter((entry) =>
+				entry.name.startsWith("GraphQL authorization"),
+			);
+		assert.equal(tests.length, 4);
+		for (const entry of tests) {
+			const token = entry.name.includes("(anonymous)")
+				? ""
+				: "Bearer mock-graphql-token";
+			assert.equal((await entry.executor(token)).cause, null, entry.name);
+		}
+
+		for (const query of [
+			"mutation { incrementCounter }",
+			`query { ${Array.from({ length: 21 }, (_, index) => `alias${index}: health`).join(" ")} }`,
+			`query { profile(id: "1") { ${"friend { ".repeat(17)}id${" }".repeat(17)} } }`,
+		]) {
+			await assert.rejects(
+				new GraphQLManager({
+					...configuration,
+					graphqlAuthorizationProbes: [
+						{
+							name: "invalid bounded probe",
+							query,
+							identity: "configured",
+							expected: "allow",
+						},
+					],
+				}).scanApis([]),
+				/read-only query|depth\/size limits/,
+			);
+		}
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+	}
+});
+
 test("GraphQL performance suite reports a slow operation", async () => {
 	const server = createMockGraphQLServer({ delayMs: 10 });
 	const directory = fs.mkdtempSync(
