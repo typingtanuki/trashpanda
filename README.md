@@ -11,7 +11,7 @@ TrashPanda is an interactive TypeScript command-line tool for testing a running 
 
 ## Requirements and build
 
-Requires Node.js and pnpm. Install dependencies and build:
+Requires Node.js and pnpm, an OpenAPI/Swagger description readable by Swagger Parser, and a reachable HTTP or HTTPS API to test. To generate useful cases, the description must define operations and request schemas for bodies and parameters; vague or missing schemas reduce the generated coverage. Only JSON request bodies and HTTP bearer authentication are supported. Install dependencies and build:
 
 ```sh
 pnpm install
@@ -24,4 +24,4 @@ The build runs Biome's recommended lint rules and TypeScript compilation. Start 
 pnpm trash
 ```
 
-The command starts from `dist/trashpanda.js`; therefore build before running it. There are no command-line flags documented by this project; positional arguments supplied to the command are used as endpoint-name substring filters.
+The command starts from `dist/trashpanda.js`; therefore build before running it. Run `pnpm trash -- --config path/to/config.json` to use a JSON configuration instead of interactive prompts. Remaining positional arguments filter endpoint paths by substring; configured `skip` patterns still exclude matching endpoints.

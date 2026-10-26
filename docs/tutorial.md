@@ -4,7 +4,7 @@ This walkthrough uses the interactive CLI to test a development API.
 
 ## 1. Prepare an API definition
 
-Have an OpenAPI/Swagger document describing the operations and schemas to test. The document can be a local file or a URL accepted by Swagger Parser. Start the corresponding API in a safe development or test environment.
+Have an OpenAPI/Swagger document accepted by Swagger Parser that describes the operations and request-body/query/path schemas you want to test. This schema information is required for useful test generation; missing types, constraints, required fields, and response codes reduce or weaken checks. TrashPanda tests request behavior, not database state or response-body schemas. The definition can be a local file or URL. Start the API in a safe development or test environment.
 
 ## 2. Build and launch
 
@@ -18,7 +18,7 @@ Enter a project name, the definition location, and the base URL of the running A
 
 ## 3. Choose authentication
 
-For an unauthenticated API, answer no to “Has auth?”. For an authenticated API, provide the username, password, login endpoint, and login payload in the format expected by the service. The password prompt is hidden; leaving it blank reuses a saved password, if available.
+For an unauthenticated API, answer no to “Has auth?”. For an authenticated API, provide the username, password, login endpoint, and login payload in the format expected by the service. The password prompt is hidden. New saved configuration files do not retain the password, so enter it on later runs. A legacy config file may still contain a saved password.
 
 ## 4. Select operations and suites
 
@@ -28,4 +28,4 @@ Enter optional semicolon-separated endpoint substrings to skip or include. Selec
 
 The CLI displays API, test, and failure counts. On failing APIs it creates report files named from the project name; detailed REST traffic and errors are also written to the project-specific `-rest` and `-errors` files. These outputs can contain credentials, tokens, request bodies, and response data, so protect and remove them appropriately.
 
-Run against a disposable environment when tests may submit valid requests: valid-data checks can cause real application side effects.
+Run against a disposable environment when tests may submit valid requests: valid-data checks can cause real application side effects. For the exact scope of contract/status, request validation, authentication, injection, and performance checks—and what they do not verify, including database state—see the [check coverage reference](reference.md#what-the-checks-cover).

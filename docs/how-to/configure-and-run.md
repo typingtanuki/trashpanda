@@ -6,12 +6,12 @@
 4. Choose authentication and test suites, then optionally save the configuration.
 5. Review endpoint substring filters before confirming execution.
 
-Use a separate project name for environments with different endpoints or credentials. Saved configuration is plain JSON and may include the password; restrict access to it. Avoid committing it.
+Use a separate project name for environments with different endpoints or credentials. New configuration saves are plain JSON but clear the password; enter it when prompted on later runs. An older saved config may still contain a password, so inspect and remove it before sharing or committing.
 
 ## Limit the endpoint set
 
-Use the skip and match prompts with semicolon-separated substrings. A nonempty match list allows matching endpoints; skip substrings exclude endpoints. Positional command arguments are also substring matches against paths and take precedence over the configured match/skip rules.
+Use the skip and match prompts with semicolon-separated substrings. A nonempty match list allows matching endpoints; skip substrings always exclude endpoints. Positional command arguments are substring matches against paths and replace the configured match list for that invocation, but do not override skips.
 
 ## Choose suites carefully
 
-Start with a narrow endpoint set and modest suites. Large-payload and injection-oriented suites can send unusual or large requests. Performance checks measure observed response time; they are not a load test or a guarantee of capacity.
+Start with a narrow endpoint set and modest suites. For the meaning and limits of each check—including request validation, authentication probes, status-contract checks, and the checks that require database/service-level tests—see [What the checks cover](../reference.md#what-the-checks-cover). Large-payload and injection-oriented suites can send unusual or large requests. Performance checks measure individual response times; they are not a load test or a guarantee of capacity.

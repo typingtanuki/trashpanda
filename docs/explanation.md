@@ -16,14 +16,20 @@ The runner consumes generated `Test` cases and calls each case's `ProtocolTestEx
 
 Future support should keep protocol-specific discovery and generation separate while reusing the runner and common result/reporting where their assumptions hold. A GraphQL implementation needs operation/query generation and GraphQL error handling (including errors returned with HTTP 200). A protobuf implementation needs service/method discovery from descriptors, valid and invalid message generation, and gRPC status/metadata handling; it should not force binary messages into REST JSON-body rules. Both should translate their outcomes into the shared result only where the meaning matches, and extend report metadata when protocol details would otherwise be lost. Add protocol selection only when an implementation exists; avoid introducing a registry or generic transport framework in advance.
 
-## Deliberate edge-case behavior
+## What an API run does—and does not—validate
 
-TrashPanda is intended to probe API behavior, including awkward inputs and repeated interactions, rather than to make every generated request behave like a polished client. Path-parameter values are substituted directly into the route without URL-encoding, so reserved characters can change the resulting route. This is intentional for corner-case testing; changing it to encode every value would hide behavior the API may need to handle.
+TrashPanda uses OpenAPI as the source for operation discovery and request generation. Its request-side checks compare server behavior with generated valid/invalid examples and selected HTTP status expectations. With the `statuses` suite, it also flags successful response codes that are not documented by the operation. The optional performance suite compares each individual request duration with an operation threshold.
 
-The runner obtains an authentication token separately for each API run and refreshes it during long runs. This can produce repeated login traffic across a large API set. That behavior is intentional as part of exercising the API's authentication flow, not an optimization target by itself.
+This is not a general API design review: it does not assess whether the route model or business rules are well designed. It does not validate response bodies against response schemas, connect to a database, or check persisted data, transaction behavior, referential integrity, or side effects. Those require service-level integration tests that can observe the relevant state. See the [reference for checks and limitations](reference.md#what-the-checks-cover).
+
+Authentication probes check bearer-token presence and simple malformed-token variants. They do not test different users or roles against different records/properties, so they cannot establish BOLA or function/property-level authorization protection. Injection strings are test inputs; TrashPanda does not prove that they executed or that their effects were safely handled. A low single-request latency does not establish performance under concurrency or load.
+
+Path parameter values are URL-encoded as a single path segment when requests are constructed. Query arrays and objects are serialized according to supported OpenAPI `style`/`explode` settings. Consequently, generated requests exercise encoded path values; they are not a test of raw path parsing before URL decoding.
+
+The runner obtains an authentication token separately for each API run and refreshes it during long runs. This can produce repeated login traffic across a large API set.
 
 ## Safety and scope
 
-This is an API validation tester, not a passive scanner: it sends requests to a live service. Valid cases may create, update, or delete data; invalid and injection cases may exercise sensitive code paths. Run only with authorization, preferably against isolated test data. Generated request volume is influenced by schema variation and selected suites; large-payload suites can increase it substantially.
+This is an API validation tester, not a passive scanner: it sends requests to a live service. Valid cases may create, update, or delete data; invalid and injection cases may exercise sensitive code paths. Run only with authorization, preferably against isolated test data. Generated request volume is influenced by schema variation and selected suites; large-payload suites can increase it substantially. For alignment with recognized security guidance, see the OWASP links and explicit coverage limits in the [reference](reference.md#owasp-relationship-and-limits).
 
 The tool's output is diagnostic. A test's expected result is inferred from the API description and implementation rules, so investigate failures in context. Performance results are observations from individual requests, not statistically rigorous benchmarking.
