@@ -109,6 +109,13 @@ export async function checkValidation(
 		)
 		.with(
 			{
+				status: P.when((status) => [413, 415, 422].includes(status)),
+				expectSuccess: false,
+			},
+			() => null,
+		)
+		.with(
+			{
 				status: 404,
 				expectSuccess: P.boolean,
 			},

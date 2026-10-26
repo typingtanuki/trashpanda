@@ -185,6 +185,161 @@ test("authorization is redacted in exported request headers", () => {
 	);
 });
 
+test("malformed request suite generates a bounded set of raw-body probes", () => {
+	const {
+		addMalformedRequestTests,
+	} = require("../dist/tests/malformed-request-tests.js");
+	const { TestSuites } = require("../dist/utils/configurator.js");
+	const parameters = {
+		api: {
+			path: "/records/{id}",
+			rootPath: "/records/{id}",
+			method: "POST",
+			securityHeaders: [],
+			body: { content: { "application/json": { schema: { type: "object" } } } },
+		},
+		validBodies: [{ value: { name: "ok" } }],
+		validQueryParameterVariations: [],
+		validPathParameterVariations: [
+			{ parameter: { name: "id" }, values: [{ value: "item" }] },
+		],
+		invalidQueryParameterVariations: [],
+		invalidPathParameterVariations: [],
+	};
+	const tests = [];
+	assert.equal(
+		addMalformedRequestTests(0, tests, parameters, {
+			suites: [TestSuites.malformed_requests],
+			api: "http://localhost",
+		}),
+		3,
+	);
+	assert.equal(tests.length, 3);
+	assert.ok(
+		tests.every(({ api, expectSuccess }) => !expectSuccess && api.rawBody),
+	);
+	assert.deepEqual(
+		tests.map(({ api }) => api.requestContentType),
+		[
+			"application/json; charset=utf-8",
+			"text/plain; charset=utf-8",
+			"application/json; charset=utf-8",
+		],
+	);
+	assert.equal(tests[0].api.path, "/records/item");
+	const defaultTests = [];
+	assert.equal(
+		addMalformedRequestTests(0, defaultTests, parameters, {
+			suites: [],
+			api: "http://localhost",
+		}),
+		0,
+	);
+	assert.equal(defaultTests.length, 0);
+});
+
+test("415 is a valid rejection for malformed request probes", async () => {
+	const { checkValidation } = require("../dist/tests/check-validation.js");
+	const { FileReporter } = require("../dist/utils/file-reporter.js");
+	const originalFetch = global.fetch;
+	const originalRestReporter = FileReporter.restReporter;
+	global.fetch = async () => new Response(null, { status: 415 });
+	FileReporter.restReporter = { append: () => {} };
+	try {
+		const result = await checkValidation(
+			{
+				path: "/records",
+				rootPath: "/records",
+				method: "POST",
+				securityHeaders: [],
+				possibleStatuses: ["400", "415"],
+			},
+			"",
+			false,
+			{
+				value: "{}",
+				pathOfInterest: ".",
+				reasonOfInterest: "wrong media type",
+				series: "invalid",
+			},
+			{ api: "http://localhost", suites: [] },
+		);
+		assert.equal(result.cause, null);
+	} finally {
+		global.fetch = originalFetch;
+		FileReporter.restReporter = originalRestReporter;
+	}
+});
+
+test("malformed request failures are reported as server failures", async () => {
+	const {
+		addMalformedRequestTests,
+	} = require("../dist/tests/malformed-request-tests.js");
+	const { TestSuites } = require("../dist/utils/configurator.js");
+	const { FileReporter } = require("../dist/utils/file-reporter.js");
+	const originalFetch = global.fetch;
+	const originalRestReporter = FileReporter.restReporter;
+	const originalErrorReporter = FileReporter.errorReporter;
+	FileReporter.restReporter = { append: () => {} };
+	FileReporter.errorReporter = { append: () => {} };
+	global.fetch = async () =>
+		Response.json({ error: "unhandled" }, { status: 500 });
+	const tests = [];
+	const api = {
+		path: "/records",
+		rootPath: "/records",
+		method: "POST",
+		securityHeaders: [],
+		body: { content: { "application/json": { schema: { type: "object" } } } },
+	};
+	try {
+		addMalformedRequestTests(
+			0,
+			tests,
+			{
+				api,
+				validBodies: [],
+				validQueryParameterVariations: [],
+				validPathParameterVariations: [],
+				invalidQueryParameterVariations: [],
+				invalidPathParameterVariations: [],
+			},
+			{ suites: [TestSuites.malformed_requests], api: "http://localhost" },
+		);
+		assert.equal((await tests[0].executor("")).cause, "Server crash");
+	} finally {
+		global.fetch = originalFetch;
+		FileReporter.restReporter = originalRestReporter;
+		FileReporter.errorReporter = originalErrorReporter;
+	}
+});
+
+test("raw malformed requests preserve body bytes and content type", async () => {
+	const originalFetch = global.fetch;
+	const { FileReporter } = require("../dist/utils/file-reporter.js");
+	const originalReporter = FileReporter.restReporter;
+	let request;
+	FileReporter.restReporter = { append: () => {} };
+	global.fetch = async (url, config) => {
+		request = { url, config };
+		return Response.json({ accepted: true });
+	};
+	try {
+		const api = {
+			path: "/records",
+			method: "POST",
+			requestContentType: "text/plain",
+			rawBody: true,
+		};
+		await rest("http://localhost", null, api, { value: "{invalid" });
+		assert.equal(request.config.body, "{invalid");
+		assert.equal(request.config.headers["content-type"], "text/plain");
+	} finally {
+		global.fetch = originalFetch;
+		FileReporter.restReporter = originalReporter;
+	}
+});
+
 test("non-JSON-only request bodies are rejected with an explicit message", () => {
 	assert.throws(
 		() =>

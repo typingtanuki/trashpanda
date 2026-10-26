@@ -20,6 +20,7 @@ import type {
 	TypeDescription,
 } from "./schema/type-description";
 import { addAuthTests } from "./tests/auth-tests";
+import { addMalformedRequestTests } from "./tests/malformed-request-tests";
 import { addInvalidBodiesTests } from "./tests/invalid-body-tests";
 import { addInvalidDataTests } from "./tests/invalid-data-tests";
 import { addValidDataTests } from "./tests/valid-data-tests";
@@ -225,6 +226,7 @@ export class ApiManager {
 		index = addValidDataTests(index, out, testParameters, this.configuration);
 		index = addInvalidDataTests(index, out, testParameters, this.configuration);
 		addInvalidBodiesTests(index, out, testParameters, this.configuration);
+		addMalformedRequestTests(index, out, testParameters, this.configuration);
 
 		if (out.length === 0) {
 			CliManager.warn(

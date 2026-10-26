@@ -37,7 +37,7 @@ export async function rest(
 	body: TrackingValue<unknown>,
 ): Promise<RestResponse> {
 	const headers: Record<string, string> = {
-		"content-type": "application/json; charset=utf-8",
+		"content-type": api.requestContentType ?? "application/json; charset=utf-8",
 		accept: "application/json",
 		"accept-encoding": "gzip, deflate, br, zstd",
 	};
@@ -54,7 +54,7 @@ export async function rest(
 	};
 
 	if (shouldSendBody(body.value)) {
-		config.body = safeStringify(body.value);
+		config.body = api.rawBody ? String(body.value) : safeStringify(body.value);
 	}
 
 	const start = Date.now();

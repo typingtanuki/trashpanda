@@ -58,6 +58,8 @@ export interface Api {
 	body: MediaTypeDescription;
 	resolvedPathParameters: Record<string, TrackingValue<unknown>>;
 	resolvedQueryParameters: Record<string, TrackingValue<unknown>>;
+	requestContentType?: string;
+	rawBody?: boolean;
 }
 
 export function resolveApiParameters(

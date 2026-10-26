@@ -19,6 +19,7 @@ export enum TestSuites {
 	performance = "performance",
 	side_injection = "side_injection",
 	advanced_strings = "advanced_strings",
+	malformed_requests = "malformed_requests",
 }
 
 const configurationSchema = z.object({
@@ -193,6 +194,11 @@ export async function interactiveConfiguration(): Promise<{
 				name: "XLarge payloads",
 				value: TestSuites.xlarge_payloads,
 				checked: defaults.suites.includes(TestSuites.xlarge_payloads),
+			},
+			{
+				name: "Malformed Requests",
+				value: TestSuites.malformed_requests,
+				checked: defaults.suites.includes(TestSuites.malformed_requests),
 			},
 		],
 	});

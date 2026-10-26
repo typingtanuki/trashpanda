@@ -13,6 +13,7 @@
 - [Status checks](tests/statuses.md)
 - [Valid data](tests/valid-data.md)
 - [Invalid data and validation](tests/invalid-data.md)
+- [Malformed requests](tests/malformed-requests.md)
 - [Authentication](tests/authentication.md)
 - [Injection and special strings](tests/injection.md)
 - [Large payloads](tests/large-payloads.md)
