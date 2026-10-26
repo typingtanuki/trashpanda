@@ -1,0 +1,3 @@
+# Requirements for test generation
+
+TrashPanda requires an OpenAPI/Swagger document that Swagger Parser can read and resolve, plus a reachable HTTP or HTTPS API base URL. To generate meaningful cases, describe each operation's request body and query/path parameters with schemas (types, formats, required fields, bounds, enums, arrays/objects, and references where applicable). Underspecified schemas produce fewer or less useful cases; the tool does not infer undocumented business rules. Request bodies must use `application/json`; operations declaring only other body media types are rejected. Only HTTP bearer authentication is supported.
