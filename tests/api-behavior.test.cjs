@@ -27,6 +27,24 @@ test("request bodies preserve falsy JSON values and omit blanks", () => {
 		assert.equal(shouldSendBody(value), false);
 });
 
+test("saved configurations clear the password", () => {
+	const { configurationForSaving } = require("../dist/utils/configurator.js");
+	const config = {
+		swagger: "openapi.yaml",
+		api: "https://api.example.com",
+		user: "alice",
+		password: "private-password",
+		hasAuth: true,
+		loginEndpoint: "/login",
+		loginPayload: "{}",
+		skip: [],
+		match: [],
+		suites: [],
+	};
+	assert.deepEqual(configurationForSaving(config), { ...config, password: "" });
+	assert.equal(config.password, "private-password");
+});
+
 test("configuration validation rejects malformed fields and non-HTTP URLs", () => {
 	const valid = {
 		swagger: "openapi.yaml",

@@ -44,6 +44,12 @@ export function parseConfiguration(value: unknown): TrashPandaConfiguration {
 	return configurationSchema.parse(value);
 }
 
+export function configurationForSaving(
+	configuration: TrashPandaConfiguration,
+): TrashPandaConfiguration {
+	return { ...configuration, password: "" };
+}
+
 export interface TrashPandaConfiguration {
 	swagger: string;
 	api: string;
@@ -212,7 +218,7 @@ export async function interactiveConfiguration(): Promise<{
 	if (save) {
 		fs.writeFileSync(
 			configFile,
-			safeStringify({ ...response, password: "" }, null, 4),
+			safeStringify(configurationForSaving(response), null, 4),
 		);
 	}
 
