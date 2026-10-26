@@ -23,6 +23,7 @@ export enum TestSuites {
 	malformed_requests = "malformed_requests",
 	graphql_resource_exhaustion = "graphql_resource_exhaustion",
 	graphql_batching = "graphql_batching",
+	graphql_schema_discovery = "graphql_schema_discovery",
 }
 
 const configurationSchema = z
@@ -279,6 +280,11 @@ export async function interactiveConfiguration(): Promise<{
 				name: "GraphQL batching and alias limits",
 				value: TestSuites.graphql_batching,
 				checked: defaults.suites.includes(TestSuites.graphql_batching),
+			},
+			{
+				name: "GraphQL schema-discovery visibility",
+				value: TestSuites.graphql_schema_discovery,
+				checked: defaults.suites.includes(TestSuites.graphql_schema_discovery),
 			},
 		],
 	});

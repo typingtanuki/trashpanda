@@ -41,6 +41,7 @@ export interface ApiResponseDetails {
 	responseText: string;
 	responseHeaders: Record<string, string>;
 	duration: number;
+	observation?: string;
 }
 
 export interface TestGeneratorParameters {

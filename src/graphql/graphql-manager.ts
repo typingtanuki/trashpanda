@@ -62,11 +62,13 @@ interface GraphQLOperationInfo {
 export class GraphQLManager {
 	private readonly operations = new Map<string, GraphQLOperationInfo>();
 	private schema?: GraphQLSchema;
+	private schemaDiscoveryApiPath?: string;
 
 	constructor(private readonly configuration: TrashPandaConfiguration) {}
 
 	async scanApis(args: string[]): Promise<ApiInfo> {
 		this.schema = await this.loadSchema();
+		this.schemaDiscoveryApiPath = undefined;
 		const schemaErrors = validateSchema(this.schema);
 		if (schemaErrors.length) {
 			throw new Error(
@@ -140,6 +142,9 @@ export class GraphQLManager {
 					resolvedPathParameters: {},
 					resolvedQueryParameters: {},
 				};
+				if (kind === "query" && !this.schemaDiscoveryApiPath) {
+					this.schemaDiscoveryApiPath = path;
+				}
 				this.operations.set(path, {
 					kind,
 					fieldName,
@@ -339,6 +344,36 @@ export class GraphQLManager {
 				);
 			}
 
+			if (
+				this.configuration.suites.includes(
+					TestSuites.graphql_schema_discovery,
+				) &&
+				api.path === this.schemaDiscoveryApiPath
+			) {
+				cases.push(
+					this.makeObservationTest(
+						api,
+						"GraphQL introspection visibility",
+						{
+							query:
+								"query TrashPandaIntrospectionProbe { __schema { queryType { name } types { name } } }",
+						},
+						"schema",
+					),
+				);
+				const nearMiss = operation.fieldName.slice(0, -1);
+				if (nearMiss.length >= 3) {
+					cases.push(
+						this.makeObservationTest(
+							api,
+							"GraphQL field suggestion visibility",
+							{ query: `query TrashPandaSuggestionProbe { ${nearMiss} }` },
+							"suggestion",
+						),
+					);
+				}
+			}
+
 			if (!cases.some(({ expectSuccess }) => expectSuccess)) {
 				CliManager.warn(
 					`No bounded valid GraphQL request generated for ${api.path}`,
@@ -405,6 +440,37 @@ export class GraphQLManager {
 			expectSuccess: false,
 			executor: (token) =>
 				checkGraphQL(api, token, request, body, true, this.configuration),
+			errors: [],
+		};
+	}
+
+	private makeObservationTest(
+		api: Api,
+		name: string,
+		request: unknown,
+		kind: "schema" | "suggestion",
+	): Test {
+		const body = {
+			value: request,
+			pathOfInterest: ".",
+			reasonOfInterest: name,
+			series: Series.Valid,
+		};
+		return {
+			api,
+			name,
+			expectSuccess: true,
+			executor: (token) =>
+				checkGraphQL(
+					api,
+					token,
+					request,
+					body,
+					"observe",
+					this.configuration,
+					false,
+					kind,
+				),
 			errors: [],
 		};
 	}

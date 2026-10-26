@@ -83,6 +83,7 @@ async function runSingleTest(
 	context: TestRunnerContext,
 ): Promise<void> {
 	const response: ApiResponseDetails = await test.executor(context.token);
+	if (response.observation) CliManager.warn(`  INFO: ${response.observation}`);
 	if ((response.duration ?? 0) > context.slowestApi) {
 		context.slowestApi = response.duration ?? 0;
 	}

@@ -14,9 +14,10 @@ export async function checkGraphQL(
 	token: string,
 	request: unknown,
 	body: TrackingValue<unknown>,
-	expectGraphQLErrors: boolean,
+	expectGraphQLErrors: boolean | "observe",
 	configuration: TrashPandaConfiguration,
 	rawBody = false,
+	observationKind?: "schema" | "suggestion",
 ): Promise<ApiResponseDetails> {
 	const requestApi = {
 		...api,
@@ -31,6 +32,7 @@ export async function checkGraphQL(
 
 	let graphQLErrors: unknown[] | undefined;
 	let parsedResponse: unknown;
+	let observation: string | undefined;
 	try {
 		parsedResponse = JSON.parse(response.responseText);
 		if (
@@ -48,14 +50,38 @@ export async function checkGraphQL(
 	let cause: string | null = null;
 	if (response.status === -1 || response.status >= 500) {
 		cause = `GraphQL transport failure: ${response.status} ${response.statusText}`;
-	} else if (expectGraphQLErrors) {
+	} else if (expectGraphQLErrors === true) {
 		if (!(response.status >= 400 || (graphQLErrors?.length ?? 0) > 0)) {
 			cause = "Expected GraphQL errors, but the request was accepted";
 		}
-	} else if (response.status < 200 || response.status >= 300) {
+	} else if (
+		expectGraphQLErrors !== "observe" &&
+		(response.status < 200 || response.status >= 300)
+	) {
 		cause = `GraphQL endpoint returned HTTP ${response.status}`;
-	} else if (graphQLErrors?.length) {
+	} else if (expectGraphQLErrors !== "observe" && graphQLErrors?.length) {
 		cause = `GraphQL errors: ${safeStringify(graphQLErrors)}`;
+	} else if (expectGraphQLErrors === "observe") {
+		const data =
+			parsedResponse &&
+			typeof parsedResponse === "object" &&
+			"data" in parsedResponse
+				? parsedResponse.data
+				: undefined;
+		const schemaFound =
+			data &&
+			typeof data === "object" &&
+			("__schema" in data || "__type" in data);
+		if (observationKind === "schema") {
+			observation = schemaFound
+				? "GraphQL schema introspection was accepted; schema details are discoverable. This is informational, not automatically a vulnerability."
+				: "GraphQL schema introspection was rejected or returned no schema details.";
+		} else {
+			const errors = safeStringify(graphQLErrors ?? parsedResponse);
+			observation = /Did you mean/i.test(errors)
+				? "GraphQL validation errors include field suggestions; schema fields may be enumerable."
+				: "The unknown-field probe returned no field suggestion.";
+		}
 	} else if (
 		!["application/json", "application/graphql-response+json"].includes(
 			(response.responseHeaders["content-type"] ?? "")
@@ -79,6 +105,7 @@ export async function checkGraphQL(
 		.toLowerCase();
 	if (
 		!cause &&
+		!observation &&
 		response.status >= 200 &&
 		response.status < 300 &&
 		parsedResponse !== undefined &&
@@ -111,6 +138,7 @@ export async function checkGraphQL(
 	return {
 		...response,
 		cause,
+		...(observation ? { observation } : {}),
 		body,
 		url: configuration.api,
 	};

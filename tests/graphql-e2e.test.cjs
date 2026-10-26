@@ -246,6 +246,46 @@ test("GraphQL batching suite probes bounded aliases and operation arrays", async
 	}
 });
 
+test("GraphQL schema-discovery suite reports observations without failing accepted or rejected probes", async () => {
+	for (const [options, expected] of [
+		[{}, [/schema details are discoverable/i, /field suggestions/i]],
+		[
+			{ introspectionEnabled: false, exposeSuggestions: false },
+			[/was rejected/i, /no field suggestion/i],
+		],
+	]) {
+		const server = createMockGraphQLServer(options);
+		try {
+			await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+			const configuration = configurationFor(server, [
+				"graphql_schema_discovery",
+			]);
+			const manager = new GraphQLManager(configuration);
+			const info = await manager.scanApis(["query.health", "query.profile"]);
+			const tests = manager.prepare(info);
+			const observations = tests[info.apis[0].rootPath].post.filter(
+				(entry) =>
+					entry.name.startsWith("GraphQL introspection") ||
+					entry.name.startsWith("GraphQL field suggestion"),
+			);
+			assert.equal(observations.length, 2);
+			const results = await Promise.all(
+				observations.map((entry) => entry.executor("")),
+			);
+			assert.deepEqual(
+				results.map((result) => result.cause),
+				[null, null],
+			);
+			assert.match(results[0].observation, expected[0]);
+			assert.match(results[1].observation, expected[1]);
+		} finally {
+			await new Promise((resolve, reject) =>
+				server.close((error) => (error ? reject(error) : resolve())),
+			);
+		}
+	}
+});
+
 test("GraphQL performance suite reports a slow operation", async () => {
 	const server = createMockGraphQLServer({ delayMs: 10 });
 	const directory = fs.mkdtempSync(
