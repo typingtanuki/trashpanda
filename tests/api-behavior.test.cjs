@@ -108,6 +108,35 @@ test("configuration validation rejects malformed fields and non-HTTP URLs", () =
 		suites: [],
 	};
 	assert.deepEqual(parseConfiguration(valid), valid);
+	assert.deepEqual(
+		parseConfiguration({
+			...valid,
+			protocol: "graphql",
+			swagger: "",
+			schema: "schema.graphql",
+		}),
+		{
+			...valid,
+			protocol: "graphql",
+			swagger: "",
+			schema: "schema.graphql",
+		},
+	);
+	assert.deepEqual(
+		parseConfiguration({
+			...valid,
+			protocol: "graphql",
+			swagger: "",
+			introspectSchema: true,
+		}),
+		{
+			...valid,
+			protocol: "graphql",
+			swagger: "",
+			introspectSchema: true,
+		},
+	);
+	assert.throws(() => parseConfiguration({ ...valid, protocol: "graphql" }));
 	assert.throws(() => parseConfiguration({ ...valid, skip: "not-an-array" }));
 	assert.throws(() =>
 		parseConfiguration({ ...valid, api: "file:///etc/passwd" }),

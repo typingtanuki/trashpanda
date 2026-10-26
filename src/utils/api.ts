@@ -68,6 +68,7 @@ export interface Api {
 	resolvedPathParameters: Record<string, TrackingValue<unknown>>;
 	resolvedQueryParameters: Record<string, TrackingValue<unknown>>;
 	requestContentType?: string;
+	requestHeaders?: Record<string, string>;
 	rawBody?: boolean;
 }
 

@@ -21,7 +21,12 @@ export async function getToken(
 		.replaceAll("{username}", configuration.user)
 		.replaceAll("{password}", configuration.password);
 
-	const url = configuration.api + configuration.loginEndpoint;
+	const url =
+		configuration.protocol === "graphql"
+			? configuration.loginEndpoint
+				? new URL(configuration.loginEndpoint, configuration.api).toString()
+				: configuration.api
+			: configuration.api + configuration.loginEndpoint;
 	let retries = 3;
 	while (retries > 0) {
 		retries--;

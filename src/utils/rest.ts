@@ -40,6 +40,7 @@ export async function rest(
 		"content-type": api.requestContentType ?? "application/json; charset=utf-8",
 		accept: "application/json",
 		"accept-encoding": "gzip, deflate, br, zstd",
+		...api.requestHeaders,
 	};
 
 	if (token) {

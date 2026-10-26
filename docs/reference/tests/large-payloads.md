@@ -1,8 +1,6 @@
 # Large payload tests
 
-`large_payloads` adds 10,000-character string cases and numeric extremes to generated body and parameter cases. Valid payloads are included only when they conform to the schema; oversized strings can also appear in invalid cases when they violate a declared length limit. The runner caps generated tests per operation and limits extra large-body valid cases to ten.
-
-`xlarge_payloads` adds one valid 1,000,000-character ASCII string body when the operation has an unformatted `application/json` string schema that permits that length. It does not create large query/path values or oversized cases for object/array schemas. This is opt-in and sends a megabyte-scale body per applicable operation. `pnpm test:xlarge` runs a mock-server regression test that verifies the generated one-megabyte body is actually sent.
+`large_payloads` adds 10,000-character string cases and numeric extremes to generated REST body/parameter values and GraphQL variables. `xlarge_payloads` adds 1,000,000-character strings to REST request bodies or GraphQL variables when their schemas accept them. GraphQL generated request bodies are capped at 20 MB. These opt-in probes can create substantial requests; `pnpm test:xlarge` runs mock-server regressions that verify one-megabyte strings are actually sent over both protocols.
 
 These are sequential request probes, not concurrency or capacity tests, and cannot establish resilience to resource exhaustion.
 

@@ -1,0 +1,16 @@
+# REST check coverage
+
+REST checks discover paths and methods from OpenAPI and generate HTTP requests from documented bodies and parameters. These REST-specific behaviors are not implied for GraphQL or other protocols.
+
+| Check                         | REST behavior                                                                           | Details                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Valid and invalid data        | Generate schema-conforming and schema-violating bodies/parameters.                      | [Valid data](../tests/valid-data.md), [invalid data](../tests/invalid-data.md)              |
+| Status and response contracts | Check documented HTTP statuses, content types, and response schemas.                    | [Status checks](../tests/statuses.md), [response contracts](../tests/response-contracts.md) |
+| Headers and methods           | Check declared response headers, redirects, HEAD/OPTIONS behavior, and method handling. | [Response headers and method behavior](../tests/methods-headers.md)                         |
+| Authentication                | Probe configured bearer authentication.                                                 | [Authentication](../tests/authentication.md)                                                |
+| Malformed requests            | Send the opt-in bounded raw HTTP request probes.                                        | [Malformed requests](../tests/malformed-requests.md)                                        |
+| Injection and special strings | Include selected unusual strings in generated REST values.                              | [Injection and special strings](../tests/injection.md)                                      |
+| Large payloads                | Add selected large body and parameter values.                                           | [Large payloads](../tests/large-payloads.md)                                                |
+| Performance                   | Compare individual request duration with the configured/default threshold.              | [Performance](../tests/performance.md)                                                      |
+
+REST request bodies must use `application/json`; only HTTP bearer authentication is supported. These checks do not establish database state or concurrent capacity.

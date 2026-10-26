@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { ApiManager } from "./api-manager";
+import { GraphQLManager } from "./graphql/graphql-manager";
 import { Reporter } from "./report/reporter";
 import { BarType, CliManager } from "./utils/cli-manager";
 import {
@@ -52,7 +53,10 @@ async function trash(args: string[]): Promise<void> {
 		({ config, projectName } = await interactiveConfiguration());
 	}
 
-	const apiManager = new ApiManager(config);
+	const apiManager =
+		config.protocol === "graphql"
+			? new GraphQLManager(config)
+			: new ApiManager(config);
 	const apis = await apiManager.scanApis(apiArgs);
 
 	if (

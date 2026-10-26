@@ -6,6 +6,7 @@ import {
 	confirm,
 	input,
 	password as inputPassword,
+	select,
 } from "@inquirer/prompts";
 
 import { FileReporter } from "./file-reporter";
@@ -22,24 +23,59 @@ export enum TestSuites {
 	malformed_requests = "malformed_requests",
 }
 
-const configurationSchema = z.object({
-	swagger: z.string().min(1),
-	api: z
-		.string()
-		.url()
-		.refine(
-			(value) => ["http:", "https:"].includes(new URL(value).protocol),
-			"must use HTTP or HTTPS",
-		),
-	user: z.string(),
-	password: z.string(),
-	hasAuth: z.boolean(),
-	loginEndpoint: z.string(),
-	loginPayload: z.string(),
-	skip: z.array(z.string()),
-	match: z.array(z.string()),
-	suites: z.array(z.nativeEnum(TestSuites)),
-});
+const configurationSchema = z
+	.object({
+		protocol: z.enum(["rest", "graphql"]).optional(),
+		swagger: z.string().optional(),
+		schema: z.string().optional(),
+		introspectSchema: z.boolean().optional(),
+		api: z
+			.string()
+			.url()
+			.refine(
+				(value) => ["http:", "https:"].includes(new URL(value).protocol),
+				"must use HTTP or HTTPS",
+			),
+		user: z.string(),
+		password: z.string(),
+		hasAuth: z.boolean(),
+		loginEndpoint: z.string(),
+		loginPayload: z.string(),
+		skip: z.array(z.string()),
+		match: z.array(z.string()),
+		suites: z.array(z.nativeEnum(TestSuites)),
+	})
+	.superRefine((configuration, context) => {
+		if (
+			configuration.protocol === "graphql" &&
+			!configuration.schema &&
+			!configuration.introspectSchema
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["schema"],
+				message:
+					"Set a local GraphQL SDL schema path or enable endpoint introspection",
+			});
+		}
+		if (
+			configuration.introspectSchema &&
+			configuration.protocol !== "graphql"
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["introspectSchema"],
+				message: "Endpoint schema introspection is only available for GraphQL",
+			});
+		}
+		if (configuration.protocol !== "graphql" && !configuration.swagger) {
+			context.addIssue({
+				code: "custom",
+				path: ["swagger"],
+				message: "An OpenAPI/Swagger path is required for REST",
+			});
+		}
+	});
 
 export function parseConfiguration(value: unknown): TrashPandaConfiguration {
 	return configurationSchema.parse(value);
@@ -52,7 +88,10 @@ export function configurationForSaving(
 }
 
 export interface TrashPandaConfiguration {
-	swagger: string;
+	protocol?: "rest" | "graphql";
+	swagger?: string;
+	schema?: string;
+	introspectSchema?: boolean;
 	api: string;
 	user: string;
 	password: string;
@@ -69,7 +108,9 @@ export async function interactiveConfiguration(): Promise<{
 	projectName: string;
 }> {
 	let defaults: TrashPandaConfiguration = {
+		protocol: "rest",
 		swagger: "",
+		schema: "",
 		api: "",
 		user: "",
 		password: "",
@@ -115,12 +156,37 @@ export async function interactiveConfiguration(): Promise<{
 		}
 	}
 
-	const swagger = await input({
-		message: "URL or path to the swagger definition:",
-		default: blankToUndefined(defaults.swagger),
+	const protocol = await select({
+		message: "API protocol",
+		choices: [
+			{ name: "REST (OpenAPI/Swagger)", value: "rest" },
+			{ name: "GraphQL", value: "graphql" },
+		],
+		default: defaults.protocol ?? "rest",
 	});
+	const swagger =
+		protocol === "rest"
+			? await input({
+					message: "URL or path to the OpenAPI/Swagger definition:",
+					default: blankToUndefined(defaults.swagger ?? ""),
+				})
+			: "";
+	const introspectSchema =
+		protocol === "graphql"
+			? await confirm({
+					message: "Import schema from endpoint introspection?",
+					default: defaults.introspectSchema ?? false,
+				})
+			: false;
+	const schema =
+		protocol === "graphql" && !introspectSchema
+			? await input({
+					message: "Path to the GraphQL SDL schema file:",
+					default: blankToUndefined(defaults.schema ?? ""),
+				})
+			: "";
 	const api = await input({
-		message: "URL to the running API:",
+		message: "URL to the running API endpoint:",
 		default: blankToUndefined(defaults.api),
 	});
 
@@ -209,7 +275,10 @@ export async function interactiveConfiguration(): Promise<{
 	});
 
 	const response: TrashPandaConfiguration = {
+		protocol,
 		swagger,
+		schema,
+		introspectSchema,
 		api,
 		user,
 		password: blankToUndefined(password) ?? defaults.password,

@@ -1,0 +1,47 @@
+enum Role {
+  USER
+  ADMIN
+}
+
+input SearchInput {
+  query: String
+  roles: [Role!]!
+  limit: Int
+}
+
+input EchoInput {
+  message: String!
+  count: Int
+}
+
+type Contact {
+  email: String!
+}
+
+type Profile {
+  id: ID!
+  name: String!
+  role: Role!
+  contact: Contact!
+  friend: Profile
+  privateNotes: String!
+}
+
+type EchoPayload {
+  message: String!
+  count: Int
+}
+
+type Query {
+  health: String!
+  greeting(name: String!): String!
+  profile(id: ID!): Profile!
+  node(id: ID!): Profile!
+  search(filter: SearchInput!): [Profile!]!
+  counter: Int!
+}
+
+type Mutation {
+  echo(input: EchoInput!): EchoPayload!
+  incrementCounter: Int!
+}

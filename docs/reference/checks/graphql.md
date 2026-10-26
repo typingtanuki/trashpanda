@@ -1,0 +1,35 @@
+# GraphQL check coverage
+
+GraphQL checks import a local SDL schema, generate operations from Query and Mutation fields, and send variables to the configured GraphQL HTTP endpoint. This page describes only GraphQL behavior; see [REST check coverage](rest.md) for HTTP/OpenAPI-specific suites.
+
+| Check                         | GraphQL behavior                                                                                                                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Valid data                    | Generate schema-typed arguments and input objects and fail on GraphQL errors, including errors returned with HTTP 200.                                                              |
+| Invalid data                  | Send incompatible variable values and unknown fields; a GraphQL error (or HTTP 4xx rejection) is expected.                                                                          |
+| Authentication                | Use configured bearer authentication. Missing/invalid-token probes run for Query operations, not mutations.                                                                         |
+| Malformed requests            | When selected, send malformed JSON and a malformed GraphQL document.                                                                                                                |
+| Injection and special strings | Use the existing `side_injection` and `advanced_strings` values in generated GraphQL string variables.                                                                              |
+| Large payloads                | `large_payloads` and `xlarge_payloads` add 10,000- and 1,000,000-character values where input types permit them; generated request bodies are capped at 20 MB.                      |
+| Performance                   | Compare individual operation duration with the default 300 ms threshold.                                                                                                            |
+| Response checks               | Require a `data` field for successful requests and accept `application/json` or `application/graphql-response+json`; GraphQL `errors` fail valid operations regardless of HTTP 200. |
+
+## Not applied to GraphQL
+
+The REST `statuses` contract, OpenAPI response-schema validation, REST path/query parameter serialization, declared response-header checks, HEAD/OPTIONS and method checks, and REST redirect checks are not run for GraphQL. SDL does not declare these HTTP contracts, and GraphQL errors may legitimately use HTTP 200. Returned `data` is not independently validated against SDL beyond errors reported by GraphQL execution.
+
+Subscriptions are not supported yet. Endpoint introspection is available only as an explicit schema-import mode; TrashPanda does not currently report introspection visibility itself as a security finding. Custom scalars are treated as string-like; application-specific scalar formats are not inferred. Mutations may change persistent state, so run only in an authorized, isolated test environment.
+
+## GraphQL-specific security test backlog
+
+These test lists are tracked by the GraphQL security Beads. They are planned coverage, not current checks.
+
+| Category                            | Planned tests                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Query resource exhaustion           | Deep recursive selections; wide root selections and alias counts; extreme list `limit` arguments where the SDL exposes them; bounded response-size and latency observations. Do not treat a single request as proof of denial-of-service risk.                                                                                |
+| Batching and alias abuse            | Submit a small operation array and observe acceptance; check configured batch-size rejection; repeat a harmless root field under aliases; verify limits do not count only HTTP requests. Never batch credential guesses.                                                                                                      |
+| Schema discovery                    | Query `__schema` and `__type`; probe near-miss field names for suggestions; inspect validation/execution errors for schema details. Report exposure as context, not an automatic vulnerability.                                                                                                                               |
+| Object and field authorization      | Compare anonymous, low-privilege, and privileged access to sensitive fields; compare direct-ID and relationship/node access; test cross-object IDs; verify unauthorized mutation access. Requires caller-supplied test identities and fixture expectations.                                                                   |
+| Mutation safety and authorization   | Prove read-only queries leave fixture state unchanged; verify an explicitly enabled test mutation changes isolated fixture state; verify unauthorized mutation rejection; check cleanup/replay behavior where the API contract defines it. Never mutate a production target by default.                                       |
+| Backend injection and error leakage | Send bounded SQL/NoSQL/command/template-like values only to schema-compatible string arguments; check for evidence of unexpected behavior or state changes; inspect error messages/extensions for stack traces, paths, driver/database details, or excessive hints. A generic GraphQL error does not prove backend injection. |
+
+See the [GraphQL protocol reference](../graphql.md) for configuration and operation-generation details.

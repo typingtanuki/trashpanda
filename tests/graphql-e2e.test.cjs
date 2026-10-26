@@ -1,0 +1,456 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const test = require("node:test");
+const { GraphQLManager } = require("../dist/graphql/graphql-manager.js");
+const { FileReporter } = require("../dist/utils/file-reporter.js");
+const { CliManager } = require("../dist/utils/cli-manager.js");
+const { runTestsForApi } = require("../dist/utils/test-runner.js");
+const { createMockGraphQLServer } = require("../mock/graphql-server.cjs");
+
+function runCli(directory, configFile, operation) {
+	return new Promise((resolve, reject) => {
+		const cli = path.resolve(__dirname, "../dist/trashpanda.js");
+		const child = spawn(
+			process.execPath,
+			[cli, "--config", configFile, operation],
+			{
+				cwd: directory,
+			},
+		);
+		let output = "";
+		child.stdout.setEncoding("utf8");
+		child.stderr.setEncoding("utf8");
+		child.stdout.on("data", (chunk) => (output += chunk));
+		child.stderr.on("data", (chunk) => (output += chunk));
+		const timeout = setTimeout(() => {
+			child.kill("SIGKILL");
+			reject(new Error(`GraphQL CLI timed out: ${output}`));
+		}, 30_000);
+		child.on("error", reject);
+		child.on("close", (code) => {
+			clearTimeout(timeout);
+			resolve({ code, output });
+		});
+	});
+}
+
+function configurationFor(server, suites = []) {
+	return {
+		protocol: "graphql",
+		schema: path.resolve(__dirname, "../mock/schema.graphql"),
+		api: `http://127.0.0.1:${server.address().port}`,
+		user: "",
+		password: "",
+		hasAuth: false,
+		loginEndpoint: "",
+		loginPayload: "",
+		skip: [],
+		match: [],
+		suites,
+	};
+}
+
+test("local GraphQL SDL generates valid operations and rejects invalid inputs", async () => {
+	const server = createMockGraphQLServer();
+	const directory = fs.mkdtempSync(
+		path.join(os.tmpdir(), "trashpanda-graphql-"),
+	);
+	const originalCwd = process.cwd();
+	const originalNoBars = CliManager.noBars;
+	process.chdir(directory);
+	CliManager.noBars = true;
+	FileReporter.restReporter = new FileReporter("graphql-rest");
+	FileReporter.errorReporter = new FileReporter("graphql-errors");
+
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = configurationFor(server, [
+			"malformed_requests",
+			"side_injection",
+			"advanced_strings",
+		]);
+		const manager = new GraphQLManager(configuration);
+		const info = await manager.scanApis([]);
+		assert.deepEqual(
+			info.apis.map((api) => api.path).sort(),
+			[
+				"/graphql/mutation.echo",
+				"/graphql/query.greeting",
+				"/graphql/query.health",
+				"/graphql/query.node",
+				"/graphql/query.profile",
+				"/graphql/query.search",
+				"/graphql/query.counter",
+				"/graphql/mutation.incrementCounter",
+			].sort(),
+		);
+
+		for (const api of info.apis) {
+			const tests = manager.prepare({ ...info, apis: [api] });
+			const operationTests = tests[api.rootPath].post;
+			assert.ok(operationTests.some((entry) => entry.expectSuccess));
+			assert.ok(operationTests.some((entry) => !entry.expectSuccess));
+			assert.equal(
+				await runTestsForApi(
+					null,
+					null,
+					null,
+					tests,
+					["post"],
+					api.rootPath,
+					configuration,
+				),
+				0,
+			);
+		}
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+		process.chdir(originalCwd);
+		CliManager.noBars = originalNoBars;
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
+});
+
+test("CLI imports a local GraphQL SDL file from configuration", async () => {
+	const server = createMockGraphQLServer();
+	const directory = fs.mkdtempSync(
+		path.join(os.tmpdir(), "trashpanda-graphql-cli-"),
+	);
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configFile = path.join(directory, "graphql.json");
+		fs.writeFileSync(configFile, JSON.stringify(configurationFor(server)));
+		const result = await runCli(directory, configFile, "query.health");
+		assert.equal(result.code, 0, result.output);
+		assert.match(result.output, /Found 1 GraphQL operations/);
+		assert.match(result.output, /Failures: 0/);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
+});
+
+test("GraphQL schema imports over introspection with configured authentication", async () => {
+	const server = createMockGraphQLServer({ requireAuth: true });
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = {
+			...configurationFor(server),
+			schema: "",
+			introspectSchema: true,
+			hasAuth: true,
+			user: "mock-user",
+			password: "mock-password",
+			loginEndpoint: "",
+			loginPayload: '{"username":"{username}","password":"{password}"}',
+		};
+		const manager = new GraphQLManager(configuration);
+		const info = await manager.scanApis(["query.health"]);
+		assert.deepEqual(
+			info.apis.map((api) => api.path),
+			["/graphql/query.health"],
+		);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+	}
+});
+
+test("GraphQL schema import gives an actionable error when introspection is disabled", async () => {
+	const server = createMockGraphQLServer({ introspectionEnabled: false });
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = {
+			...configurationFor(server),
+			schema: "",
+			introspectSchema: true,
+		};
+		await assert.rejects(
+			new GraphQLManager(configuration).scanApis([]),
+			/introspection was rejected/i,
+		);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+	}
+});
+
+test("GraphQL performance suite reports a slow operation", async () => {
+	const server = createMockGraphQLServer({ delayMs: 10 });
+	const directory = fs.mkdtempSync(
+		path.join(os.tmpdir(), "trashpanda-graphql-performance-"),
+	);
+	const originalCwd = process.cwd();
+	const originalNoBars = CliManager.noBars;
+	process.chdir(directory);
+	CliManager.noBars = true;
+	FileReporter.restReporter = new FileReporter("graphql-performance-rest");
+	FileReporter.errorReporter = new FileReporter("graphql-performance-errors");
+
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = configurationFor(server, ["performance"]);
+		const manager = new GraphQLManager(configuration);
+		const info = await manager.scanApis(["query.health"]);
+		info.apis[0].duration = 1;
+		const tests = manager.prepare(info);
+		const operationTests = tests[info.apis[0].rootPath].post;
+		const validTest = operationTests.find((entry) => entry.expectSuccess);
+		assert.ok(validTest);
+		tests[info.apis[0].rootPath].post = [validTest];
+		assert.equal(
+			await runTestsForApi(
+				null,
+				null,
+				null,
+				tests,
+				["post"],
+				info.apis[0].rootPath,
+				configuration,
+			),
+			1,
+		);
+		assert.match(validTest.errors[0].response.cause, /Performance issue/);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+		process.chdir(originalCwd);
+		CliManager.noBars = originalNoBars;
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
+});
+
+test("GraphQL auth probes accept only the configured bearer token", async () => {
+	const server = createMockGraphQLServer({ requireAuth: true });
+	const directory = fs.mkdtempSync(
+		path.join(os.tmpdir(), "trashpanda-graphql-auth-"),
+	);
+	const originalCwd = process.cwd();
+	const originalNoBars = CliManager.noBars;
+	process.chdir(directory);
+	CliManager.noBars = true;
+	FileReporter.restReporter = new FileReporter("graphql-auth-rest");
+	FileReporter.errorReporter = new FileReporter("graphql-auth-errors");
+
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = {
+			...configurationFor(server),
+			hasAuth: true,
+			suites: [],
+		};
+		const manager = new GraphQLManager(configuration);
+		const info = await manager.scanApis(["query.health"]);
+		const tests = manager.prepare(info)[info.apis[0].rootPath].post;
+		for (const name of [
+			"Missing GraphQL auth token",
+			"Invalid GraphQL auth token",
+			"Truncated GraphQL auth token",
+			"Expanded GraphQL auth token",
+		]) {
+			const authTest = tests.find((entry) => entry.name === name);
+			assert.ok(authTest);
+			assert.equal(
+				(await authTest.executor("Bearer mock-graphql-token")).cause,
+				null,
+			);
+		}
+		const validTest = tests.find(
+			(entry) => entry.name === "1 Valid GraphQL data",
+		);
+		assert.ok(validTest);
+		assert.equal(
+			(await validTest.executor("Bearer mock-graphql-token")).cause,
+			null,
+		);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+		process.chdir(originalCwd);
+		CliManager.noBars = originalNoBars;
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
+});
+
+test("GraphQL mock exposes configurable security behaviors for future probes", async () => {
+	const server = createMockGraphQLServer({
+		requireAuth: true,
+		enforceFieldAuth: true,
+		maxDepth: 2,
+		maxAliases: 1,
+		maxBatchSize: 2,
+		vulnerableInjection: true,
+		leakErrors: true,
+	});
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const url = `http://127.0.0.1:${server.address().port}`;
+		const request = (
+			query,
+			authorization = "Bearer mock-graphql-token",
+			variables,
+		) =>
+			fetch(url, {
+				method: "POST",
+				headers: { "content-type": "application/json", authorization },
+				body: JSON.stringify(
+					Array.isArray(query) ? query : { query, variables },
+				),
+			}).then((response) => response.json());
+
+		const introspection = await request("{ __schema { queryType { name } } }");
+		assert.equal(introspection.data.__schema.queryType.name, "Query");
+		const suggestion = await request("{ healt }");
+		assert.match(suggestion.errors[0].message, /Did you mean.*health/i);
+		const tooDeep = await request(
+			`{ profile(id: "1") { friend { contact { email } } } }`,
+		);
+		assert.match(tooDeep.errors[0].message, /depth limit/i);
+		const tooManyAliases = await request("{ one: health two: health }");
+		assert.match(tooManyAliases.errors[0].message, /alias limit/i);
+		const batch = await request([
+			{ query: "{ health }" },
+			{ query: "{ counter }" },
+		]);
+		assert.equal(batch.length, 2);
+		const oversizedBatch = await request([
+			{ query: "{ health }" },
+			{ query: "{ health }" },
+			{ query: "{ health }" },
+		]);
+		assert.match(oversizedBatch.errors[0].message, /batch size/i);
+
+		const deniedField = await request(`{ profile(id: "1") { privateNotes } }`);
+		assert.match(deniedField.errors[0].message, /Forbidden/);
+		const allowedField = await request(
+			`{ profile(id: "1") { privateNotes } }`,
+			"Bearer mock-admin-token",
+		);
+		assert.equal(allowedField.data.profile.privateNotes, "Private notes for 1");
+		assert.equal((await request("{ counter }")).data.counter, 0);
+		assert.equal(
+			(await request("mutation { incrementCounter }")).data.incrementCounter,
+			1,
+		);
+		assert.equal((await request("{ counter }")).data.counter, 1);
+
+		const injection = await request(
+			"query($filter: SearchInput!) { search(filter: $filter) { id } }",
+			"Bearer mock-graphql-token",
+			{ filter: { query: "' OR 1=1 --", roles: ["USER"] } },
+		);
+		assert.match(injection.errors[0].message, /SQL syntax error/);
+		assert.ok(
+			injection.errors[0].extensions.stacktrace[1].includes("/srv/mock/"),
+		);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+	}
+});
+
+test("GraphQL mock can disable introspection and field suggestions", async () => {
+	const server = createMockGraphQLServer({
+		introspectionEnabled: false,
+		exposeSuggestions: false,
+	});
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const response = await fetch(`http://127.0.0.1:${server.address().port}`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ query: "{ __schema { queryType { name } } }" }),
+		});
+		const body = await response.json();
+		assert.match(body.errors[0].message, /introspection/i);
+		const suggestionResponse = await fetch(
+			`http://127.0.0.1:${server.address().port}`,
+			{
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ query: "{ healt }" }),
+			},
+		);
+		const suggestionBody = await suggestionResponse.json();
+		assert.doesNotMatch(suggestionBody.errors[0].message, /Did you mean/i);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+	}
+});
+
+test("GraphQL xlarge suite sends a one-million-character variable", {
+	skip: process.env.TRASHPANDA_XLARGE !== "1",
+}, async () => {
+	const server = createMockGraphQLServer();
+	const directory = fs.mkdtempSync(
+		path.join(os.tmpdir(), "trashpanda-graphql-xl-"),
+	);
+	const originalCwd = process.cwd();
+	const originalNoBars = CliManager.noBars;
+	const originalFetch = global.fetch;
+	process.chdir(directory);
+	CliManager.noBars = true;
+	FileReporter.restReporter = new FileReporter("graphql-xl-rest");
+	FileReporter.errorReporter = new FileReporter("graphql-xl-errors");
+
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = configurationFor(server, [
+			"large_payloads",
+			"xlarge_payloads",
+		]);
+		const manager = new GraphQLManager(configuration);
+		const info = await manager.scanApis(["query.greeting"]);
+		const tests = manager.prepare(info);
+		const sentPayloadLengths = new Set();
+		global.fetch = async (url, request) => {
+			if (String(url) === configuration.api) {
+				const graphQLRequest = JSON.parse(request.body);
+				if (
+					[10_000, 1_000_000].includes(graphQLRequest.variables.name?.length)
+				) {
+					sentPayloadLengths.add(graphQLRequest.variables.name.length);
+				}
+			}
+			return originalFetch(url, request);
+		};
+		assert.equal(
+			await runTestsForApi(
+				null,
+				null,
+				null,
+				tests,
+				["post"],
+				info.apis[0].rootPath,
+				configuration,
+			),
+			0,
+		);
+		assert.deepEqual(
+			[...sentPayloadLengths].sort((a, b) => a - b),
+			[10_000, 1_000_000],
+		);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+		process.chdir(originalCwd);
+		CliManager.noBars = originalNoBars;
+		global.fetch = originalFetch;
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
+});

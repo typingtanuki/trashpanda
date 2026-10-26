@@ -8,10 +8,13 @@
 		"?build": "Build the tool",
 		"build": "pnpm run lint && tsc -build",
 		"test": "pnpm build && node --test tests/*.test.cjs",
-		"test:xlarge": "pnpm build && TRASHPANDA_XLARGE=1 node --test tests/xlarge-payload-e2e.test.cjs",
+		"test:xlarge": "pnpm build && TRASHPANDA_XLARGE=1 node --test tests/xlarge-payload-e2e.test.cjs tests/graphql-e2e.test.cjs",
 		"mock": "node mock/server.cjs",
+		"mock:graphql": "node mock/graphql-server.cjs",
 		"?lint": "Check code",
-		"lint": "biome lint . --diagnostic-level=warn --error-on-warnings",
+		"lint": "biome check .",
+		"?lint-fix": "Fix code",
+		"lint-fix": "biome check . --write",
 		"?trash": "Unleash the trash pandas",
 		"trash": "node ./dist/trashpanda.js"
 	},
@@ -24,6 +27,7 @@
 		"ansi-colors": "^4.1.3",
 		"cli-progress": "^3.12.0",
 		"exceljs": "^4.4.0",
+		"graphql": "^17.0.2",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {

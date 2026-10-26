@@ -55,6 +55,9 @@ export class ApiManager {
 	constructor(private readonly configuration: TrashPandaConfiguration) {}
 
 	async scanApis(args: string[]): Promise<ApiInfo> {
+		if (!this.configuration.swagger) {
+			throw new Error("REST protocol requires an OpenAPI/Swagger schema path");
+		}
 		const document: OpenAPI.Document = await SwaggerParser.parse(
 			this.configuration.swagger,
 		);

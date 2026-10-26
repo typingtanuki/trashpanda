@@ -1,0 +1,117 @@
+import { rest } from "../utils/rest";
+import { safeStringify } from "../utils/safe-stringify";
+import type { Api } from "../utils/api";
+import type { TrackingValue } from "../generators/possible-values";
+import {
+	TestSuites,
+	type TrashPandaConfiguration,
+} from "../utils/configurator";
+import { FileReporter } from "../utils/file-reporter";
+import type { ApiResponseDetails } from "../utils/types";
+
+export async function checkGraphQL(
+	api: Api,
+	token: string,
+	request: unknown,
+	body: TrackingValue<unknown>,
+	expectGraphQLErrors: boolean,
+	configuration: TrashPandaConfiguration,
+	rawBody = false,
+): Promise<ApiResponseDetails> {
+	const requestApi = {
+		...api,
+		path: "",
+		requestContentType: "application/json; charset=utf-8",
+		rawBody,
+	};
+	const response = await rest(configuration.api, token, requestApi, {
+		...body,
+		value: request,
+	});
+
+	let graphQLErrors: unknown[] | undefined;
+	let parsedResponse: unknown;
+	try {
+		parsedResponse = JSON.parse(response.responseText);
+		if (
+			parsedResponse &&
+			typeof parsedResponse === "object" &&
+			"errors" in parsedResponse &&
+			Array.isArray(parsedResponse.errors)
+		) {
+			graphQLErrors = parsedResponse.errors;
+		}
+	} catch {
+		// Non-JSON error responses can still be a valid HTTP-level rejection.
+	}
+
+	let cause: string | null = null;
+	if (response.status === -1 || response.status >= 500) {
+		cause = `GraphQL transport failure: ${response.status} ${response.statusText}`;
+	} else if (expectGraphQLErrors) {
+		if (!(response.status >= 400 || (graphQLErrors?.length ?? 0) > 0)) {
+			cause = "Expected GraphQL errors, but the request was accepted";
+		}
+	} else if (response.status < 200 || response.status >= 300) {
+		cause = `GraphQL endpoint returned HTTP ${response.status}`;
+	} else if (graphQLErrors?.length) {
+		cause = `GraphQL errors: ${safeStringify(graphQLErrors)}`;
+	} else if (
+		!["application/json", "application/graphql-response+json"].includes(
+			(response.responseHeaders["content-type"] ?? "")
+				.split(";", 1)[0]
+				.trim()
+				.toLowerCase(),
+		)
+	) {
+		cause = `Unexpected GraphQL response Content-Type: ${response.responseHeaders["content-type"] ?? "missing"}`;
+	} else if (
+		!parsedResponse ||
+		typeof parsedResponse !== "object" ||
+		!("data" in parsedResponse)
+	) {
+		cause = "GraphQL response did not contain a data field";
+	}
+
+	const responseType = (response.responseHeaders["content-type"] ?? "")
+		.split(";", 1)[0]
+		.trim()
+		.toLowerCase();
+	if (
+		!cause &&
+		response.status >= 200 &&
+		response.status < 300 &&
+		parsedResponse !== undefined &&
+		!["application/json", "application/graphql-response+json"].includes(
+			responseType,
+		)
+	) {
+		cause = `Unexpected GraphQL response Content-Type: ${response.responseHeaders["content-type"] ?? "missing"}`;
+	}
+
+	if (
+		!cause &&
+		configuration.suites.includes(TestSuites.performance) &&
+		response.duration > api.duration
+	) {
+		cause = `Performance issue, duration ${response.duration}ms against GraphQL operation ${api.duration}ms`;
+	}
+
+	if (cause) {
+		FileReporter.errorReporter.append("-------------------------\n");
+		FileReporter.errorReporter.append(`${cause}\n\n`);
+		FileReporter.errorReporter.append(`GraphQL operation: ${api.path}\n\n`);
+		FileReporter.errorReporter.append(`Request: ${safeStringify(request)}\n\n`);
+		FileReporter.errorReporter.append(
+			`Response: ${safeStringify(response)}\n\n`,
+		);
+		FileReporter.errorReporter.append("-------------------------\n\n");
+	}
+
+	return {
+		...response,
+		cause,
+		body,
+		url: configuration.api,
+	};
+}

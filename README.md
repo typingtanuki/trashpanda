@@ -12,7 +12,7 @@
        ##
 ```
 
-TrashPanda is an interactive TypeScript command-line tool for testing a running REST API against an OpenAPI/Swagger description. It generates valid and invalid requests, runs them against the service, and writes reports when checks fail. Use it only against APIs you own or are authorized to test.
+TrashPanda is an interactive TypeScript command-line tool for testing REST APIs from OpenAPI/Swagger and GraphQL APIs from local SDL schemas or explicitly enabled endpoint introspection. It generates valid and invalid requests, runs them against the service, and writes reports when checks fail. Use it only against APIs you own or are authorized to test.
 
 ## Documentation map
 
@@ -24,7 +24,7 @@ TrashPanda is an interactive TypeScript command-line tool for testing a running 
 
 ## Requirements and build
 
-Requires Node.js and pnpm, an OpenAPI/Swagger description readable by Swagger Parser, and a reachable HTTP or HTTPS API to test. To generate useful cases, the description must define operations and request schemas for bodies and parameters; vague or missing schemas reduce the generated coverage. Only JSON request bodies and HTTP bearer authentication are supported. Install dependencies and build:
+Requires Node.js and pnpm, either an OpenAPI/Swagger description for REST or a GraphQL SDL schema (local or imported via endpoint introspection), and a reachable HTTP or HTTPS API endpoint. GraphQL support generates Query/Mutation operations; subscriptions are not supported yet. GraphQL mutation tests can change server state, so use an isolated test environment. REST request bodies use JSON, and HTTP bearer authentication is supported. Install dependencies and build:
 
 ```sh
 pnpm install

@@ -4,13 +4,13 @@ These pages explain how TrashPanda is designed, where its checks stop, and why p
 
 ## How a run works
 
-`src/trashpanda.ts` gathers configuration, asks `ApiManager` to parse the API description, filters and discovers operations, and generates cases from request schemas. The runner sends those cases to the configured service, records failures, and reports results. OpenAPI is both the discovery input and the source of expected behavior; incomplete or inaccurate schemas can therefore produce misleading checks. Endpoint matching is intentionally simple substring matching, not a route-expression language.
+`src/trashpanda.ts` gathers configuration and dispatches to the REST `ApiManager` or GraphQL manager to parse the selected schema, discover operations, and generate cases. The runner sends those cases to the configured service, records failures, and reports results. OpenAPI or GraphQL SDL is the source of operation and input behavior; incomplete or inaccurate schemas can therefore produce misleading checks. Endpoint/operation matching is intentionally simple substring matching, not a route-expression language.
 
 ## Protocol support boundary
 
-The runner consumes generated `Test` cases and calls each case's `ProtocolTestExecutor`, which returns the shared `ApiResponseDetails` result. That boundary lets the runner schedule and count tests without knowing how a request is encoded or sent. It does not by itself make other protocols supported: discovery, case generation, authentication, validation, and reports still assume REST/OpenAPI and HTTP status/body semantics.
+The runner consumes generated `Test` cases and calls each case's `ProtocolTestExecutor`, which returns the shared `ApiResponseDetails` result. That boundary lets it schedule and count tests without knowing how a request is encoded or sent; protocol-specific discovery, case generation, and response interpretation remain separate.
 
-Future protocol support should keep protocol-specific discovery and generation separate while reusing the runner and shared reporting only where their assumptions hold. GraphQL needs operation/query generation and GraphQL error handling, including errors returned with HTTP 200. Protobuf needs service/method discovery from descriptors, message generation, and gRPC status/metadata handling. Neither should force its messages into REST JSON-body rules.
+REST uses OpenAPI paths and HTTP status/body contracts. GraphQL imports local SDL, generates Query/Mutation operations and variables, and treats GraphQL errors as failures even when the HTTP status is 200. It reuses the runner and response reporting but does not apply REST status, path/query, or method contracts. Endpoint introspection is an explicit schema-import option; subscriptions are not supported yet. Protobuf remains future work and needs descriptor-based service discovery, message generation, and gRPC status/metadata handling; its messages should not be forced into REST JSON-body rules.
 
 ## What HTTP checks cannot establish
 

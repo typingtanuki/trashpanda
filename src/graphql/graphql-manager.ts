@@ -1,0 +1,582 @@
+import fs from "node:fs";
+import {
+	buildClientSchema,
+	buildSchema,
+	getIntrospectionQuery,
+	getNamedType,
+	isEnumType,
+	isInputObjectType,
+	isInterfaceType,
+	isListType,
+	isNonNullType,
+	isObjectType,
+	isScalarType,
+	isUnionType,
+	parse,
+	validate,
+	validateSchema,
+	type GraphQLInputType,
+	type GraphQLOutputType,
+	type GraphQLSchema,
+	type IntrospectionQuery,
+} from "graphql";
+
+import { MAX_PAYLOAD } from "../generators/utils/filter-payload-size";
+import { makeValidValues } from "../generators/valid-generator";
+import { ParameterLocation } from "../generators/generator-configuration";
+import { Series } from "../generators/series";
+import { References } from "../schema/references";
+import { HttpMethods } from "../schema/http-methods";
+import { TypeType, type TypeDescription } from "../schema/type-description";
+import type { Api } from "../utils/api";
+import { safeStringify } from "../utils/safe-stringify";
+import {
+	TestSuites,
+	type TrashPandaConfiguration,
+} from "../utils/configurator";
+import { CliManager } from "../utils/cli-manager";
+import type { ApiInfo, Test, TestsForApi } from "../utils/types";
+import { checkGraphQL } from "./graphql-checker";
+import { getToken } from "../utils/rest-token";
+
+interface GraphQLArgumentInfo {
+	name: string;
+	type: GraphQLInputType;
+	values: Array<{
+		value: unknown;
+		reasonOfInterest: string;
+		pathOfInterest: string;
+		series: string;
+	}>;
+}
+
+interface GraphQLOperationInfo {
+	kind: "query" | "mutation";
+	fieldName: string;
+	query: string;
+	invalidQuery: string;
+	arguments: GraphQLArgumentInfo[];
+}
+
+export class GraphQLManager {
+	private readonly operations = new Map<string, GraphQLOperationInfo>();
+	private schema?: GraphQLSchema;
+
+	constructor(private readonly configuration: TrashPandaConfiguration) {}
+
+	async scanApis(args: string[]): Promise<ApiInfo> {
+		this.schema = await this.loadSchema();
+		const schemaErrors = validateSchema(this.schema);
+		if (schemaErrors.length) {
+			throw new Error(
+				`Invalid GraphQL schema: ${schemaErrors.map(({ message }) => message).join("; ")}`,
+			);
+		}
+
+		const refs = new References(new Map<string, unknown>());
+		const apis: Api[] = [];
+		// Subscriptions use a persistent transport and need a separate executor.
+		for (const [kind, rootType] of [
+			["query", this.schema.getQueryType()],
+			["mutation", this.schema.getMutationType()],
+		] as const) {
+			if (!rootType) continue;
+			for (const [fieldName, field] of Object.entries(rootType.getFields())) {
+				if (fieldName.startsWith("__")) continue;
+				const name = `${kind}.${fieldName}`;
+				if (!this.matches(name, args)) continue;
+				const path = `/graphql/${name}`;
+				const query = this.makeQuery(kind, fieldName, field.args, field.type);
+				const invalidQuery = `${kind} TrashPandaInvalid { trashPandaUnknownField }`;
+				const validationErrors = validate(this.schema, parse(query));
+				if (validationErrors.length) {
+					throw new Error(
+						`Could not generate a valid GraphQL operation for ${name}: ${validationErrors.map(({ message }) => message).join("; ")}`,
+					);
+				}
+
+				const argumentsInfo = field.args.map((argument) => {
+					const values = makeValidValues(
+						{
+							name: argument.name,
+							in: "body",
+							required: isNonNullType(argument.type),
+							schema: toInputDescription(argument.type),
+						},
+						{
+							parameterLocation: ParameterLocation.Body,
+							refs,
+							suites: this.configuration.suites,
+						},
+						0,
+					);
+					if (values.length === 0) {
+						values.push({
+							value: sampleInputValue(argument.type),
+							pathOfInterest: argument.name,
+							reasonOfInterest: "GraphQL schema sample",
+							series: Series.Valid,
+						});
+					}
+					return {
+						name: argument.name,
+						type: argument.type,
+						values,
+					};
+				});
+				const api: Api = {
+					path,
+					rootPath: path,
+					method: HttpMethods.POST,
+					duration: 300,
+					securityHeaders: this.configuration.hasAuth ? ["Authorization"] : [],
+					possibleStatuses: ["200"],
+					allowedMethods: ["POST"],
+					requestHeaders: {
+						accept: "application/graphql-response+json, application/json;q=0.9",
+					},
+					body: { content: { "application/json": { type: TypeType.Object } } },
+					resolvedPathParameters: {},
+					resolvedQueryParameters: {},
+				};
+				this.operations.set(path, {
+					kind,
+					fieldName,
+					query,
+					invalidQuery,
+					arguments: argumentsInfo,
+				});
+				apis.push(api);
+			}
+		}
+
+		CliManager.log(`Found ${apis.length} GraphQL operations...`);
+		return { apis, refs, paths: {} as ApiInfo["paths"] };
+	}
+
+	prepare(apiInfo: ApiInfo): TestsForApi {
+		const tests: TestsForApi = {};
+		for (const api of apiInfo.apis) {
+			const operation = this.operations.get(api.path);
+			if (!operation)
+				throw new Error(`Missing GraphQL operation for ${api.path}`);
+			const validVariables = this.variablesFor(operation, 0);
+			const cases: Test[] = [];
+			const variationCount = Math.max(
+				1,
+				...operation.arguments.map((argument) => argument.values.length),
+			);
+			const reservedTests =
+				operation.arguments.length +
+				1 +
+				(this.configuration.hasAuth && operation.kind === "query" ? 4 : 0) +
+				(this.configuration.suites.includes(TestSuites.malformed_requests)
+					? 2
+					: 0);
+			const validTestLimit = Math.max(1, 6000 - reservedTests);
+			for (let i = 0; i < Math.min(variationCount, validTestLimit); i++) {
+				const variables = this.variablesFor(operation, i);
+				if (
+					safeStringify({ query: operation.query, variables }).length >=
+					MAX_PAYLOAD
+				) {
+					continue;
+				}
+				cases.push(
+					this.makeTest(
+						api,
+						`${i + 1} Valid GraphQL data`,
+						operation.query,
+						variables,
+						false,
+					),
+				);
+			}
+
+			for (const argument of operation.arguments) {
+				const invalidValue = invalidInputValue(argument.type);
+				if (!invalidValue.supported) continue;
+				const variables = {
+					...validVariables,
+					[argument.name]: invalidValue.value,
+				};
+				cases.push(
+					this.makeTest(
+						api,
+						`Invalid GraphQL variable ${argument.name}`,
+						operation.query,
+						variables,
+						true,
+					),
+				);
+			}
+			cases.push(
+				this.makeTest(
+					api,
+					"Unknown GraphQL field is rejected",
+					operation.invalidQuery,
+					{},
+					true,
+				),
+			);
+
+			if (this.configuration.hasAuth && operation.kind === "query") {
+				cases.push(
+					this.makeTest(
+						api,
+						"Missing GraphQL auth token",
+						operation.query,
+						validVariables,
+						true,
+						"",
+					),
+					this.makeTest(
+						api,
+						"Invalid GraphQL auth token",
+						operation.query,
+						validVariables,
+						true,
+						"Not a token",
+					),
+					this.makeTest(
+						api,
+						"Truncated GraphQL auth token",
+						operation.query,
+						validVariables,
+						true,
+						(token) => token.slice(0, -1),
+					),
+					this.makeTest(
+						api,
+						"Expanded GraphQL auth token",
+						operation.query,
+						validVariables,
+						true,
+						(token) => `${token}zz`,
+					),
+				);
+			}
+
+			if (this.configuration.suites.includes(TestSuites.malformed_requests)) {
+				for (const [name, raw] of [
+					["Malformed GraphQL JSON", '{"query":'],
+					["Malformed GraphQL document", JSON.stringify({ query: "query {" })],
+				]) {
+					cases.push(this.makeRawTest(api, name, raw));
+				}
+			}
+
+			if (!cases.some(({ expectSuccess }) => expectSuccess)) {
+				CliManager.warn(
+					`No bounded valid GraphQL request generated for ${api.path}`,
+				);
+			}
+			tests[api.rootPath] = { post: cases.slice(0, 6000) };
+		}
+		return tests;
+	}
+
+	private makeTest(
+		api: Api,
+		name: string,
+		query: string,
+		variables: Record<string, unknown>,
+		expectErrors: boolean,
+		token?: string | ((runnerToken: string) => string),
+	): Test {
+		const request = { query, variables };
+		const body = {
+			value: request,
+			pathOfInterest: ".",
+			reasonOfInterest: name,
+			series: expectErrors ? Series.Invalid : Series.Valid,
+		};
+		return {
+			api,
+			name,
+			expectSuccess: !expectErrors,
+			executor: (runnerToken) =>
+				checkGraphQL(
+					api,
+					typeof token === "function"
+						? token(runnerToken)
+						: (token ?? runnerToken),
+					request,
+					body,
+					expectErrors,
+					this.configuration,
+				),
+			errors: [],
+		};
+	}
+
+	private makeRawTest(api: Api, name: string, rawBody: string): Test {
+		const body = {
+			value: rawBody,
+			pathOfInterest: ".",
+			reasonOfInterest: name,
+			series: Series.Invalid,
+		};
+		return {
+			api,
+			name,
+			expectSuccess: false,
+			executor: (token) =>
+				checkGraphQL(api, token, rawBody, body, true, this.configuration, true),
+			errors: [],
+		};
+	}
+
+	private variablesFor(
+		operation: GraphQLOperationInfo,
+		index: number,
+	): Record<string, unknown> {
+		return Object.fromEntries(
+			operation.arguments.map((argument) => [
+				argument.name,
+				argument.values[index % argument.values.length]?.value,
+			]),
+		);
+	}
+
+	private makeQuery(
+		kind: "query" | "mutation",
+		fieldName: string,
+		args: readonly { name: string; type: GraphQLInputType }[],
+		outputType: GraphQLOutputType,
+	): string {
+		const operationName = `TrashPanda${kind === "query" ? "Query" : "Mutation"}${fieldName}`;
+		const definitions = args
+			.map(({ name, type }) => `$${name}: ${type}`)
+			.join(", ");
+		const argumentsList = args
+			.map(({ name }) => `${name}: $${name}`)
+			.join(", ");
+		const variables = definitions ? `(${definitions})` : "";
+		const callArguments = argumentsList ? `(${argumentsList})` : "";
+		return `${kind} ${operationName}${variables} { ${fieldName}${callArguments}${selectionSet(outputType, 0)} }`;
+	}
+
+	private async loadSchema(): Promise<GraphQLSchema> {
+		if (this.configuration.introspectSchema) {
+			const token = this.configuration.hasAuth
+				? await getToken(this.configuration)
+				: "";
+			let response: Response;
+			try {
+				response = await fetch(this.configuration.api, {
+					method: "POST",
+					headers: {
+						accept: "application/graphql-response+json, application/json",
+						"content-type": "application/json",
+						...(token ? { authorization: token } : {}),
+					},
+					body: JSON.stringify({ query: getIntrospectionQuery() }),
+					signal: AbortSignal.timeout(30_000),
+				});
+			} catch {
+				throw new Error(
+					"GraphQL schema introspection request failed (network or timeout error)",
+				);
+			}
+			if (!response.ok) {
+				throw new Error(
+					`GraphQL schema introspection failed with HTTP ${response.status}`,
+				);
+			}
+			const reader = response.body?.getReader();
+			const chunks: Uint8Array[] = [];
+			let size = 0;
+			while (reader) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				size += value.byteLength;
+				if (size > 10 * 1024 * 1024) {
+					await reader.cancel();
+					throw new Error(
+						"GraphQL schema introspection response exceeds 10 MiB",
+					);
+				}
+				chunks.push(value);
+			}
+			let payload: {
+				data?: IntrospectionQuery;
+				errors?: Array<{ message?: string }>;
+			};
+			try {
+				payload = JSON.parse(new TextDecoder().decode(Buffer.concat(chunks)));
+			} catch {
+				throw new Error("GraphQL schema introspection returned invalid JSON");
+			}
+			if (!payload || typeof payload !== "object") {
+				throw new Error(
+					"GraphQL schema introspection returned an invalid response",
+				);
+			}
+			if (payload.errors?.length || !payload.data) {
+				const detail = payload.errors
+					?.map(({ message }) => message)
+					.filter(Boolean)
+					.join("; ");
+				throw new Error(
+					`GraphQL schema introspection was rejected${detail ? `: ${detail}` : ""}`,
+				);
+			}
+			try {
+				return buildClientSchema(payload.data);
+			} catch {
+				throw new Error(
+					"GraphQL endpoint returned an invalid introspection schema",
+				);
+			}
+		}
+
+		if (!this.configuration.schema) {
+			throw new Error(
+				"GraphQL protocol requires a local SDL schema path or endpoint introspection",
+			);
+		}
+		return buildSchema(fs.readFileSync(this.configuration.schema, "utf8"));
+	}
+
+	private matches(name: string, args: string[]): boolean {
+		if (
+			(this.configuration.skip ?? []).some(
+				(skip) => skip && name.includes(skip),
+			)
+		) {
+			return false;
+		}
+		const filters = args.length ? args : (this.configuration.match ?? []);
+		return (
+			filters.length === 0 || filters.some((filter) => name.includes(filter))
+		);
+	}
+}
+
+function toInputDescription(
+	type: GraphQLInputType,
+	depth = 0,
+	ancestors = new Set<string>(),
+): TypeDescription {
+	if (isNonNullType(type)) {
+		return {
+			...toInputDescription(type.ofType, depth, ancestors),
+			nullable: false,
+		};
+	}
+	if (isListType(type)) {
+		return {
+			type: TypeType.Array,
+			items: toInputDescription(type.ofType, depth + 1, ancestors),
+			nullable: true,
+		};
+	}
+
+	const named = getNamedType(type);
+	if (isScalarType(named)) {
+		const typeByName: Record<string, TypeType> = {
+			Boolean: TypeType.Boolean,
+			Float: TypeType.Number,
+			ID: TypeType.String,
+			Int: TypeType.Integer,
+			String: TypeType.String,
+		};
+		const schema: TypeDescription = {
+			type: typeByName[named.name] ?? TypeType.String,
+			nullable: true,
+		};
+		if (named.name === "Int") {
+			schema.minimum = -2_147_483_648;
+			schema.maximum = 2_147_483_647;
+		}
+		return schema;
+	}
+	if (isEnumType(named)) {
+		return {
+			type: TypeType.String,
+			enum: named.getValues().map(({ name }) => name),
+			nullable: true,
+		};
+	}
+	if (isInputObjectType(named)) {
+		if (depth >= 4 || ancestors.has(named.name)) {
+			return { type: TypeType.Object, properties: {}, nullable: true };
+		}
+		const nested = new Set(ancestors).add(named.name);
+		return {
+			type: TypeType.Object,
+			nullable: true,
+			properties: Object.fromEntries(
+				Object.entries(named.getFields()).map(([name, field]) => [
+					name,
+					toInputDescription(field.type, depth + 1, nested),
+				]),
+			),
+		};
+	}
+	return { type: TypeType.Unknown, nullable: true };
+}
+
+function sampleInputValue(type: GraphQLInputType): unknown {
+	if (isNonNullType(type)) return sampleInputValue(type.ofType);
+	if (isListType(type)) return [sampleInputValue(type.ofType)];
+	const named = getNamedType(type);
+	if (isEnumType(named)) return named.getValues()[0]?.name;
+	if (isInputObjectType(named)) {
+		return Object.fromEntries(
+			Object.entries(named.getFields())
+				.filter(([, field]) => isNonNullType(field.type))
+				.map(([name, field]) => [name, sampleInputValue(field.type)]),
+		);
+	}
+	if (isScalarType(named)) {
+		if (named.name === "Boolean") return true;
+		if (named.name === "Int") return 1;
+		if (named.name === "Float") return 1.5;
+		return "test";
+	}
+	return null;
+}
+
+function invalidInputValue(type: GraphQLInputType): {
+	supported: boolean;
+	value?: unknown;
+} {
+	const named = getNamedType(type);
+	if (isInputObjectType(named))
+		return { supported: true, value: "not-an-object" };
+	if (isListType(type)) return { supported: true, value: { not: "a-list" } };
+	if (
+		isEnumType(named) ||
+		(isScalarType(named) &&
+			["Boolean", "Float", "ID", "Int", "String"].includes(named.name))
+	) {
+		return { supported: true, value: { not: "a-scalar" } };
+	}
+	return { supported: false };
+}
+
+function selectionSet(type: GraphQLOutputType, depth: number): string {
+	const named = getNamedType(type);
+	if (isScalarType(named) || isEnumType(named)) return "";
+	if (depth >= 2 || isUnionType(named) || isInterfaceType(named)) {
+		return " { __typename }";
+	}
+	if (!isObjectType(named)) return "";
+
+	const fields = Object.entries(named.getFields())
+		.filter(
+			([name, field]) =>
+				!name.startsWith("__") &&
+				!field.args.some(
+					(argument) =>
+						isNonNullType(argument.type) && argument.defaultValue === undefined,
+				),
+		)
+		.slice(0, 8);
+	const selected = fields.map(
+		([name, field]) => `${name}${selectionSet(field.type, depth + 1)}`,
+	);
+	return ` { __typename${selected.length ? ` ${selected.join(" ")}` : ""} }`;
+}

@@ -3,12 +3,17 @@
 - [Commands](commands.md)
 - [Configuration](configuration.md)
 - [Requirements for test generation](requirements.md)
-- [What checks cover](checks.md)
+- [Check coverage overview](checks.md)
+- [REST check coverage](checks/rest.md)
+- [GraphQL check coverage](checks/graphql.md)
 - [OWASP relationship and limits](owasp.md)
 - [Artifacts](artifacts.md)
 - [Runtime behavior](runtime.md)
+- [GraphQL support](graphql.md)
 
-## Test types
+## Existing suite references
+
+These pages describe suite behavior; use the protocol-specific check pages above to see whether a suite applies.
 
 - [Status checks](tests/statuses.md)
 - [Response contracts](tests/response-contracts.md)

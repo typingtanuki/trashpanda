@@ -1,5 +1,12 @@
-# What the checks cover
+# Check coverage
 
-TrashPanda sends generated requests and judges results from HTTP status codes, declared response content types and schemas, and observed response times. It does not review API architecture/design, connect to or inspect a database, verify persisted state or transactions, or prove that an injection string was safely handled. A successful HTTP response cannot prove database correctness. Add service-level integration tests for database constraints, ownership/isolation, side effects, and business invariants.
+Checks are protocol-specific. The runner shares scheduling and reporting, but each protocol has its own schema source, request generation, and response interpretation. Use the relevant protocol page for exactly what TrashPanda checks and what it does not:
 
-See the guides for [status](tests/statuses.md), [response contracts](tests/response-contracts.md), [response headers and method behavior](tests/methods-headers.md), [valid data](tests/valid-data.md), [invalid data](tests/invalid-data.md), [malformed requests](tests/malformed-requests.md), [authentication](tests/authentication.md), [injection and special strings](tests/injection.md), [large payload](tests/large-payloads.md), and [performance](tests/performance.md) tests.
+- [REST checks](checks/rest.md)
+- [GraphQL checks](checks/graphql.md)
+
+These pages are intentionally separate so future protocol support can document its own suite without implying REST or GraphQL behavior applies to it.
+
+## Shared limits
+
+TrashPanda sends requests; it does not review API architecture, inspect a database, verify persisted state or transactions, or prove that injection strings were safely handled. A successful response does not prove database correctness. Add service-level integration tests for database constraints, ownership/isolation, side effects, and business invariants.
