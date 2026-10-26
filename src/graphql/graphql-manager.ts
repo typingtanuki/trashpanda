@@ -64,20 +64,28 @@ export class GraphQLManager {
 	private readonly operations = new Map<string, GraphQLOperationInfo>();
 	private schema?: GraphQLSchema;
 	private schemaDiscoveryApiPath?: string;
+	private schemaMutationApiPath?: string;
 
 	constructor(private readonly configuration: TrashPandaConfiguration) {}
 
 	async scanApis(args: string[]): Promise<ApiInfo> {
 		this.schema = await this.loadSchema();
 		this.schemaDiscoveryApiPath = undefined;
-		if (this.configuration.suites.includes(TestSuites.graphql_authorization)) {
-			this.validateAuthorizationProbes();
-		}
+		this.schemaMutationApiPath = undefined;
 		const schemaErrors = validateSchema(this.schema);
 		if (schemaErrors.length) {
 			throw new Error(
 				`Invalid GraphQL schema: ${schemaErrors.map(({ message }) => message).join("; ")}`,
 			);
+		}
+
+		if (this.configuration.suites.includes(TestSuites.graphql_authorization)) {
+			this.validateAuthorizationProbes();
+		}
+		if (
+			this.configuration.suites.includes(TestSuites.graphql_mutation_safety)
+		) {
+			this.validateMutationProbes();
 		}
 
 		const refs = new References(new Map<string, unknown>());
@@ -148,6 +156,9 @@ export class GraphQLManager {
 				};
 				if (kind === "query" && !this.schemaDiscoveryApiPath) {
 					this.schemaDiscoveryApiPath = path;
+				}
+				if (kind === "mutation" && !this.schemaMutationApiPath) {
+					this.schemaMutationApiPath = path;
 				}
 				this.operations.set(path, {
 					kind,
@@ -349,6 +360,17 @@ export class GraphQLManager {
 			}
 
 			if (
+				this.configuration.suites.includes(
+					TestSuites.graphql_mutation_safety,
+				) &&
+				api.path === this.schemaMutationApiPath
+			) {
+				for (const probe of this.configuration.graphqlMutationProbes ?? []) {
+					cases.push(this.makeMutationProbeTest(api, probe));
+				}
+			}
+
+			if (
 				this.configuration.suites.includes(TestSuites.graphql_authorization) &&
 				api.path === this.schemaDiscoveryApiPath
 			) {
@@ -467,6 +489,101 @@ export class GraphQLManager {
 		};
 	}
 
+	private makeMutationProbeTest(
+		api: Api,
+		probe: NonNullable<
+			TrashPandaConfiguration["graphqlMutationProbes"]
+		>[number],
+	): Test {
+		const request = { query: probe.query, variables: probe.variables ?? {} };
+		const verifyRequest = {
+			query: probe.verifyQuery,
+			variables: probe.verifyVariables ?? {},
+		};
+		const name = `GraphQL mutation safety ${probe.name} (${probe.identity})`;
+		const mutationBody = {
+			value: request,
+			pathOfInterest: ".",
+			reasonOfInterest: name,
+			series: Series.Valid,
+		};
+		const verifyBody = {
+			...mutationBody,
+			value: verifyRequest,
+			reasonOfInterest: `${name} state verification`,
+		};
+		return {
+			api,
+			name,
+			expectSuccess: true,
+			executor: async (runnerToken) => {
+				const token = probe.identity === "anonymous" ? "" : runnerToken;
+				const before = await checkGraphQL(
+					api,
+					token,
+					verifyRequest,
+					verifyBody,
+					false,
+					this.configuration,
+				);
+				if (before.cause) return { ...before, body: mutationBody };
+				const beforeAgain = await checkGraphQL(
+					api,
+					token,
+					verifyRequest,
+					verifyBody,
+					false,
+					this.configuration,
+				);
+				if (beforeAgain.cause) return { ...beforeAgain, body: mutationBody };
+				const initialState = graphQLData(before.responseText);
+				if (
+					safeStringify(initialState) !==
+					safeStringify(graphQLData(beforeAgain.responseText))
+				) {
+					return {
+						...beforeAgain,
+						cause:
+							"Read-only state query produced different results before mutation",
+						body: mutationBody,
+					};
+				}
+				const mutation = await checkGraphQL(
+					api,
+					token,
+					request,
+					mutationBody,
+					probe.expected === "reject",
+					this.configuration,
+				);
+				if (mutation.cause) return { ...mutation, body: mutationBody };
+				const after = await checkGraphQL(
+					api,
+					token,
+					verifyRequest,
+					verifyBody,
+					false,
+					this.configuration,
+				);
+				if (after.cause) return { ...after, body: mutationBody };
+				const changed =
+					safeStringify(initialState) !==
+					safeStringify(graphQLData(after.responseText));
+				const violated = probe.expected === "allow" ? !changed : changed;
+				return {
+					...after,
+					cause: violated
+						? probe.expected === "allow"
+							? "Expected the authorized mutation to change the verified state"
+							: "The rejected mutation changed the verified state"
+						: null,
+					body: mutationBody,
+				};
+			},
+			errors: [],
+		};
+	}
+
 	private validateAuthorizationProbes(): void {
 		for (const probe of this.configuration.graphqlAuthorizationProbes ?? []) {
 			let document: ReturnType<typeof parse>;
@@ -508,6 +625,66 @@ export class GraphQLManager {
 					`Invalid GraphQL authorization probe ${probe.name}: ${errors.map(({ message }) => message).join("; ")}`,
 				);
 			}
+		}
+	}
+
+	private validateMutationProbes(): void {
+		if (!this.configuration.graphqlMutationsEnabled) {
+			throw new Error(
+				"GraphQL mutation safety probes require graphqlMutationsEnabled=true",
+			);
+		}
+		for (const probe of this.configuration.graphqlMutationProbes ?? []) {
+			this.validateProbeDocument(
+				probe.name,
+				probe.query,
+				"mutation",
+				probe.variables,
+			);
+			this.validateProbeDocument(
+				`${probe.name} state query`,
+				probe.verifyQuery,
+				"query",
+				probe.verifyVariables,
+			);
+		}
+	}
+
+	private validateProbeDocument(
+		name: string,
+		query: string,
+		kind: "query" | "mutation",
+		variables?: Record<string, unknown>,
+	): void {
+		let document: ReturnType<typeof parse>;
+		try {
+			document = parse(query);
+		} catch {
+			throw new Error(`Invalid GraphQL probe ${name}: malformed document`);
+		}
+		const operation = document.definitions[0];
+		if (
+			document.definitions.length !== 1 ||
+			operation?.kind !== "OperationDefinition" ||
+			operation.operation !== kind
+		) {
+			throw new Error(
+				`GraphQL probe ${name} must contain exactly one ${kind} operation`,
+			);
+		}
+		if (
+			authorizationProbeShapeError(operation.selectionSet) ||
+			safeStringify({ query, variables: variables ?? {} }).length > 16_384
+		) {
+			throw new Error(
+				`GraphQL probe ${name} exceeds the 16 KiB/depth/size limits`,
+			);
+		}
+		const errors = validate(this.schema as GraphQLSchema, document);
+		if (errors.length) {
+			throw new Error(
+				`Invalid GraphQL probe ${name}: ${errors.map(({ message }) => message).join("; ")}`,
+			);
 		}
 	}
 
@@ -689,6 +866,17 @@ export class GraphQLManager {
 		return (
 			filters.length === 0 || filters.some((filter) => name.includes(filter))
 		);
+	}
+}
+
+function graphQLData(responseText: string): unknown {
+	try {
+		const response = JSON.parse(responseText);
+		return response && typeof response === "object" && "data" in response
+			? response.data
+			: undefined;
+	} catch {
+		return undefined;
 	}
 }
 

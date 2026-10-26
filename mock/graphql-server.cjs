@@ -45,6 +45,7 @@ function createMockGraphQLServer({
 	requireAuth = false,
 	enforceFieldAuth = false,
 	enforceObjectAuth = false,
+	enforceMutationAuth = false,
 	delayMs = 0,
 	maxDepth = Infinity,
 	maxAliases = Infinity,
@@ -185,7 +186,12 @@ function createMockGraphQLServer({
 						},
 						counter: () => counter,
 						echo: ({ input: value }) => value,
-						incrementCounter: () => ++counter,
+						incrementCounter: (_args, context) => {
+							if (enforceMutationAuth && context.role !== "ADMIN") {
+								throw new Error("Forbidden");
+							}
+							return ++counter;
+						},
 					};
 					const result = await execute({
 						schema,

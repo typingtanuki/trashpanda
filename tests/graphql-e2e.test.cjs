@@ -365,6 +365,72 @@ test("GraphQL authorization probes compare anonymous and configured identities s
 	}
 });
 
+test("GraphQL mutation safety is explicit and verifies read-only and state-changing behavior", async () => {
+	const server = createMockGraphQLServer({ enforceMutationAuth: true });
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = {
+			...configurationFor(server, ["graphql_mutation_safety"]),
+			hasAuth: true,
+			graphqlMutationsEnabled: true,
+			graphqlMutationProbes: [
+				{
+					name: "authorized counter update",
+					query: "mutation { incrementCounter }",
+					verifyQuery: "query { counter }",
+					identity: "configured",
+					expected: "allow",
+				},
+				{
+					name: "anonymous counter update is denied",
+					query: "mutation { incrementCounter }",
+					verifyQuery: "query { counter }",
+					identity: "anonymous",
+					expected: "reject",
+				},
+			],
+		};
+		const manager = new GraphQLManager(configuration);
+		const info = await manager.scanApis(["mutation.incrementCounter"]);
+		const tests = manager
+			.prepare(info)
+			[info.apis[0].rootPath].post.filter((entry) =>
+				entry.name.startsWith("GraphQL mutation safety"),
+			);
+		assert.equal(tests.length, 2);
+		assert.equal(
+			(await tests[0].executor("Bearer mock-admin-token")).cause,
+			null,
+		);
+		assert.equal(
+			(await tests[1].executor("Bearer mock-admin-token")).cause,
+			null,
+		);
+		assert.equal(
+			(
+				await fetch(`http://127.0.0.1:${server.address().port}`, {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ query: "{ counter }" }),
+				}).then((response) => response.json())
+			).data.counter,
+			1,
+		);
+
+		await assert.rejects(
+			new GraphQLManager({
+				...configuration,
+				graphqlMutationsEnabled: false,
+			}).scanApis([]),
+			/graphqlMutationsEnabled=true/,
+		);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+	}
+});
+
 test("GraphQL performance suite reports a slow operation", async () => {
 	const server = createMockGraphQLServer({ delayMs: 10 });
 	const directory = fs.mkdtempSync(

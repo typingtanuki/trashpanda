@@ -169,6 +169,33 @@ test("configuration validation rejects malformed fields and non-HTTP URLs", () =
 			suites: ["graphql_authorization"],
 		}),
 	);
+	const mutationProbe = {
+		name: "increment fixture counter",
+		query: "mutation { incrementCounter }",
+		verifyQuery: "query { counter }",
+		identity: "configured",
+		expected: "allow",
+	};
+	assert.deepEqual(
+		parseConfiguration({
+			...valid,
+			protocol: "graphql",
+			schema: "schema.graphql",
+			hasAuth: true,
+			suites: ["graphql_mutation_safety"],
+			graphqlMutationsEnabled: true,
+			graphqlMutationProbes: [mutationProbe],
+		}),
+		{
+			...valid,
+			protocol: "graphql",
+			schema: "schema.graphql",
+			hasAuth: true,
+			suites: ["graphql_mutation_safety"],
+			graphqlMutationsEnabled: true,
+			graphqlMutationProbes: [mutationProbe],
+		},
+	);
 	assert.throws(() => parseConfiguration({ ...valid, protocol: "graphql" }));
 	assert.throws(() => parseConfiguration({ ...valid, skip: "not-an-array" }));
 	assert.throws(() =>

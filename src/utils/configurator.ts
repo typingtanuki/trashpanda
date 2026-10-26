@@ -25,6 +25,7 @@ export enum TestSuites {
 	graphql_batching = "graphql_batching",
 	graphql_schema_discovery = "graphql_schema_discovery",
 	graphql_authorization = "graphql_authorization",
+	graphql_mutation_safety = "graphql_mutation_safety",
 }
 
 const configurationSchema = z
@@ -39,6 +40,20 @@ const configurationSchema = z
 					name: z.string().min(1),
 					query: z.string().min(1),
 					variables: z.record(z.string(), z.unknown()).optional(),
+					identity: z.enum(["anonymous", "configured"]),
+					expected: z.enum(["allow", "reject"]),
+				}),
+			)
+			.optional(),
+		graphqlMutationsEnabled: z.boolean().optional(),
+		graphqlMutationProbes: z
+			.array(
+				z.object({
+					name: z.string().min(1),
+					query: z.string().min(1),
+					variables: z.record(z.string(), z.unknown()).optional(),
+					verifyQuery: z.string().min(1),
+					verifyVariables: z.record(z.string(), z.unknown()).optional(),
 					identity: z.enum(["anonymous", "configured"]),
 					expected: z.enum(["allow", "reject"]),
 				}),
@@ -81,6 +96,32 @@ const configurationSchema = z
 				code: "custom",
 				path: ["suites"],
 				message: "GraphQL-specific test suites require protocol=graphql",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.graphql_mutation_safety) &&
+			(!configuration.graphqlMutationsEnabled ||
+				!configuration.graphqlMutationProbes?.length)
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["graphqlMutationProbes"],
+				message:
+					"GraphQL mutation checks require explicit opt-in and mutation/state-verification probes",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.graphql_mutation_safety) &&
+			configuration.graphqlMutationProbes?.some(
+				(probe) => probe.identity === "configured",
+			) &&
+			!configuration.hasAuth
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["hasAuth"],
+				message:
+					"Configured-identity GraphQL mutation probes require hasAuth=true",
 			});
 		}
 		if (
@@ -133,6 +174,16 @@ export interface TrashPandaConfiguration {
 		name: string;
 		query: string;
 		variables?: Record<string, unknown>;
+		identity: "anonymous" | "configured";
+		expected: "allow" | "reject";
+	}>;
+	graphqlMutationsEnabled?: boolean;
+	graphqlMutationProbes?: Array<{
+		name: string;
+		query: string;
+		variables?: Record<string, unknown>;
+		verifyQuery: string;
+		verifyVariables?: Record<string, unknown>;
 		identity: "anonymous" | "configured";
 		expected: "allow" | "reject";
 	}>;
@@ -332,8 +383,32 @@ export async function interactiveConfiguration(): Promise<{
 				value: TestSuites.graphql_authorization,
 				checked: defaults.suites.includes(TestSuites.graphql_authorization),
 			},
+			{
+				name: "GraphQL mutation safety (state changing)",
+				value: TestSuites.graphql_mutation_safety,
+				checked: defaults.suites.includes(TestSuites.graphql_mutation_safety),
+			},
 		],
 	});
+
+	let graphqlMutationsEnabled = defaults.graphqlMutationsEnabled ?? false;
+	let graphqlMutationProbes = defaults.graphqlMutationProbes ?? [];
+	if (
+		protocol === "graphql" &&
+		suites.includes(TestSuites.graphql_mutation_safety)
+	) {
+		graphqlMutationsEnabled = await confirm({
+			message:
+				"Allow state-changing GraphQL probes? Use only an isolated disposable test environment.",
+			default: graphqlMutationsEnabled,
+		});
+		const probes = await input({
+			message:
+				"GraphQL mutation probes (JSON array; see the configuration reference):",
+			default: safeStringify(graphqlMutationProbes),
+		});
+		graphqlMutationProbes = JSON.parse(probes);
+	}
 
 	let graphqlAuthorizationProbes = defaults.graphqlAuthorizationProbes ?? [];
 	if (
@@ -359,6 +434,8 @@ export async function interactiveConfiguration(): Promise<{
 		schema,
 		introspectSchema,
 		graphqlAuthorizationProbes,
+		graphqlMutationsEnabled,
+		graphqlMutationProbes,
 		api,
 		user,
 		password: blankToUndefined(password) ?? defaults.password,
