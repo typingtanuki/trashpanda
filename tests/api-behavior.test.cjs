@@ -1,5 +1,8 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const {
 	ApiManager,
 	assertBearerSecurity,
@@ -43,6 +46,52 @@ test("saved configurations clear the password", () => {
 	};
 	assert.deepEqual(configurationForSaving(config), { ...config, password: "" });
 	assert.equal(config.password, "private-password");
+});
+
+test("failure reports include the title and special response content", async () => {
+	const { FileReporter } = require("../dist/report/file-reporter.js");
+	const originalCwd = process.cwd();
+	const directory = fs.mkdtempSync(
+		path.join(os.tmpdir(), "trashpanda-report-"),
+	);
+	const api = {
+		path: "/items",
+		method: "GET",
+		resolvedPathParameters: {},
+		resolvedQueryParameters: {},
+	};
+	const testCase = {
+		api,
+		name: "invalid response",
+		expectSuccess: true,
+		executor: async () => {},
+		errors: [],
+	};
+	const response = {
+		cause: null,
+		headers: { Authorization: "[REDACTED]" },
+		body: { value: { input: "<tag> & 'quote'" } },
+		url: "http://localhost/items",
+		status: 500,
+		statusText: "Bad <response>",
+		responseText: "bad <response> & details",
+		responseHeaders: {},
+		duration: 12,
+	};
+	const error = { testName: "GET /items", test: testCase, response };
+	testCase.errors.push(error);
+	try {
+		process.chdir(directory);
+		await new FileReporter("sample").format({ "/items": { GET: [testCase] } });
+		const report = fs.readFileSync("trashpanda-sample-_items-0.adoc", "utf8");
+		assert.match(report, /TrashPanda's Report for sample/);
+		assert.match(report, /bad <response> & details/);
+		assert.match(report, /GET \/items/);
+		assert.match(report, /quote/);
+	} finally {
+		process.chdir(originalCwd);
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
 });
 
 test("configuration validation rejects malformed fields and non-HTTP URLs", () => {

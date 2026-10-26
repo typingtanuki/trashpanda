@@ -150,8 +150,6 @@ export class FileReporter {
 	}
 
 	async format(tests: TestsForApi): Promise<void> {
-		this.title(`TrashPanda's Report for ${this.projectName}`);
-
 		const totalErrors = Object.values(tests).flatMap((api) =>
 			Object.values(api).flat(),
 		).length;
@@ -160,6 +158,7 @@ export class FileReporter {
 		for (const [api, methodInfo] of Object.entries(tests)) {
 			let repeater = 0;
 			await this.makeGeneratorForCounter(api, repeater);
+			this.title(`TrashPanda's Report for ${this.projectName}`);
 			for (const [method, allTests] of Object.entries(methodInfo)) {
 				repeater++;
 
