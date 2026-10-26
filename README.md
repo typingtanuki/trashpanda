@@ -1,5 +1,17 @@
 # TrashPanda
 
+```text
+    _      _
+   | \    / |
+   |^ \__/ ^|
+  / ###  ### \    .-. .-. .-. .-. . . .-. .-. . . .-. .-. 
+ /## o ## o ##\    |  |(  |-| `-. |-| |-' |-| |\| |  )|-| 
+/ ############ \   '  ' ' ` ' `-' ' ` '   ` ' ' ` `-' ` ' 
+ \__        __/
+    \__/\__/
+       ##
+```
+
 TrashPanda is an interactive TypeScript command-line tool for testing a running REST API against an OpenAPI/Swagger description. It generates valid and invalid requests, runs them against the service, and writes reports when checks fail. Use it only against APIs you own or are authorized to test.
 
 ## Documentation map
