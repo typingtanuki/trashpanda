@@ -216,6 +216,36 @@ test("GraphQL resource-exhaustion suite creates bounded deep-query and amount pr
 	}
 });
 
+test("GraphQL batching suite probes bounded aliases and operation arrays", async () => {
+	const server = createMockGraphQLServer({ maxAliases: 2, maxBatchSize: 2 });
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const configuration = configurationFor(server, ["graphql_batching"]);
+		const manager = new GraphQLManager(configuration);
+		const info = await manager.scanApis(["query.health"]);
+		const probes = manager
+			.prepare(info)
+			[info.apis[0].rootPath].post.filter(
+				(entry) =>
+					entry.name.startsWith("GraphQL alias") ||
+					entry.name.startsWith("GraphQL batch"),
+			);
+		assert.deepEqual(
+			probes.map((entry) => entry.name),
+			[
+				"GraphQL alias amplification over 10 fields is rejected",
+				"GraphQL batch over 2 operations is rejected",
+			],
+		);
+		for (const probe of probes)
+			assert.equal((await probe.executor("")).cause, null);
+	} finally {
+		await new Promise((resolve, reject) =>
+			server.close((error) => (error ? reject(error) : resolve())),
+		);
+	}
+});
+
 test("GraphQL performance suite reports a slow operation", async () => {
 	const server = createMockGraphQLServer({ delayMs: 10 });
 	const directory = fs.mkdtempSync(

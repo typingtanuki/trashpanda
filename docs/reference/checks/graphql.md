@@ -14,6 +14,13 @@ GraphQL checks use local SDL or explicitly enabled endpoint introspection to obt
 | Query resource exhaustion     | When `graphql_resource_exhaustion` is selected, send Query-only nested selections up to depth 8 and amount arguments set to 1001 where supported; rejection is expected. These bounded thresholds are not an API-specific cost model. |
 | Response checks               | Require a `data` field for successful requests and accept `application/json` or `application/graphql-response+json`; GraphQL `errors` fail valid operations regardless of HTTP 200.                                                   |
 
+## GraphQL-specific opt-in suites
+
+- `graphql_resource_exhaustion`: query-only depth-8 selections and amount arguments set to 1001 where SDL supports them; rejection is expected.
+- `graphql_batching`: query-only batches of three operations and ten aliases; rejection is expected. Probes never batch credentials or mutations.
+
+These fixed limits are bounded generic probes, not an API-specific query-cost model.
+
 ## Not applied to GraphQL
 
 The REST `statuses` contract, OpenAPI response-schema validation, REST path/query parameter serialization, declared response-header checks, HEAD/OPTIONS and method checks, and REST redirect checks are not run for GraphQL. SDL does not declare these HTTP contracts, and GraphQL errors may legitimately use HTTP 200. Returned `data` is not independently validated against SDL beyond errors reported by GraphQL execution.
@@ -27,7 +34,7 @@ Implemented probes are opt-in. Remaining GraphQL-only security checks are tracke
 | Category                            | Planned tests                                                                                                                                                                                                                                                                                                                 |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Query resource exhaustion           | Implemented: deep selections and amount arguments. Remaining: wide root selections and bounded response-size/latency observations. Do not treat a single request as proof of denial-of-service risk.                                                                                                                          |
-| Batching and alias abuse            | Submit a small operation array and observe acceptance; check configured batch-size rejection; repeat a harmless root field under aliases; verify limits do not count only HTTP requests. Never batch credential guesses.                                                                                                      |
+| Batching and alias abuse            | Implemented: three-operation arrays and ten aliases for Query fields. Never batch credential guesses.                                                                                                                                                                                                                         |
 | Schema discovery                    | Query `__schema` and `__type`; probe near-miss field names for suggestions; inspect validation/execution errors for schema details. Report exposure as context, not an automatic vulnerability.                                                                                                                               |
 | Object and field authorization      | Compare anonymous, low-privilege, and privileged access to sensitive fields; compare direct-ID and relationship/node access; test cross-object IDs; verify unauthorized mutation access. Requires caller-supplied test identities and fixture expectations.                                                                   |
 | Mutation safety and authorization   | Prove read-only queries leave fixture state unchanged; verify an explicitly enabled test mutation changes isolated fixture state; verify unauthorized mutation rejection; check cleanup/replay behavior where the API contract defines it. Never mutate a production target by default.                                       |

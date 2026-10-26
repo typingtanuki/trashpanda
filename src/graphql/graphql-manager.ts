@@ -316,6 +316,29 @@ export class GraphQLManager {
 				}
 			}
 
+			if (
+				this.configuration.suites.includes(TestSuites.graphql_batching) &&
+				operation.kind === "query"
+			) {
+				cases.push(
+					this.makeTest(
+						api,
+						"GraphQL alias amplification over 10 fields is rejected",
+						this.makeQuery(
+							operation.kind,
+							operation.fieldName,
+							operation.arguments,
+							operation.outputType,
+							2,
+							10,
+						),
+						validVariables,
+						true,
+					),
+					this.makeBatchTest(api, operation, validVariables),
+				);
+			}
+
 			if (!cases.some(({ expectSuccess }) => expectSuccess)) {
 				CliManager.warn(
 					`No bounded valid GraphQL request generated for ${api.path}`,
@@ -360,6 +383,32 @@ export class GraphQLManager {
 		};
 	}
 
+	private makeBatchTest(
+		api: Api,
+		operation: GraphQLOperationInfo,
+		variables: Record<string, unknown>,
+	): Test {
+		const request = Array.from({ length: 3 }, () => ({
+			query: operation.query,
+			variables,
+		}));
+		const name = "GraphQL batch over 2 operations is rejected";
+		const body = {
+			value: request,
+			pathOfInterest: ".",
+			reasonOfInterest: name,
+			series: Series.Invalid,
+		};
+		return {
+			api,
+			name,
+			expectSuccess: false,
+			executor: (token) =>
+				checkGraphQL(api, token, request, body, true, this.configuration),
+			errors: [],
+		};
+	}
+
 	private makeRawTest(api: Api, name: string, rawBody: string): Test {
 		const body = {
 			value: rawBody,
@@ -395,6 +444,7 @@ export class GraphQLManager {
 		args: readonly { name: string; type: GraphQLInputType }[],
 		outputType: GraphQLOutputType,
 		selectionDepth = 2,
+		aliasCount = 1,
 	): string {
 		const operationName = `TrashPanda${kind === "query" ? "Query" : "Mutation"}${fieldName}`;
 		const definitions = args
@@ -405,7 +455,11 @@ export class GraphQLManager {
 			.join(", ");
 		const variables = definitions ? `(${definitions})` : "";
 		const callArguments = argumentsList ? `(${argumentsList})` : "";
-		return `${kind} ${operationName}${variables} { ${fieldName}${callArguments}${selectionSet(outputType, 0, selectionDepth, selectionDepth > 2)} }`;
+		const field = `${fieldName}${callArguments}${selectionSet(outputType, 0, selectionDepth, selectionDepth > 2)}`;
+		const selections = Array.from({ length: aliasCount }, (_, index) =>
+			aliasCount === 1 ? field : `alias${index}: ${field}`,
+		).join(" ");
+		return `${kind} ${operationName}${variables} { ${selections} }`;
 	}
 
 	private async loadSchema(): Promise<GraphQLSchema> {

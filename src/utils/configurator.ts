@@ -22,6 +22,7 @@ export enum TestSuites {
 	advanced_strings = "advanced_strings",
 	malformed_requests = "malformed_requests",
 	graphql_resource_exhaustion = "graphql_resource_exhaustion",
+	graphql_batching = "graphql_batching",
 }
 
 const configurationSchema = z
@@ -273,6 +274,11 @@ export async function interactiveConfiguration(): Promise<{
 				checked: defaults.suites.includes(
 					TestSuites.graphql_resource_exhaustion,
 				),
+			},
+			{
+				name: "GraphQL batching and alias limits",
+				value: TestSuites.graphql_batching,
+				checked: defaults.suites.includes(TestSuites.graphql_batching),
 			},
 		],
 	});
