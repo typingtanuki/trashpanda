@@ -16,6 +16,8 @@ The runner consumes generated `Test` cases and calls each case's `ProtocolTestEx
 
 Future support should keep protocol-specific discovery and generation separate while reusing the runner and common result/reporting where their assumptions hold. A GraphQL implementation needs operation/query generation and GraphQL error handling (including errors returned with HTTP 200). A protobuf implementation needs service/method discovery from descriptors, valid and invalid message generation, and gRPC status/metadata handling; it should not force binary messages into REST JSON-body rules. Both should translate their outcomes into the shared result only where the meaning matches, and extend report metadata when protocol details would otherwise be lost. Add protocol selection only when an implementation exists; avoid introducing a registry or generic transport framework in advance.
 
+For stateful REST workflows, see the [feasibility and implementation recommendation](explanation/stateful-api-workflows.md).
+
 ## What an API run does—and does not—validate
 
 TrashPanda uses OpenAPI as the source for operation discovery and request generation. Its request-side checks compare server behavior with generated valid/invalid examples and selected HTTP status expectations. With the `statuses` suite, it also flags successful response codes that are not documented by the operation. The optional performance suite compares each individual request duration with an operation threshold.
