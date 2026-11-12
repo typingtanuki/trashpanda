@@ -5,6 +5,9 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { ApiManager } = require("../dist/api-manager.js");
+const {
+	addRestRoleScopeTests,
+} = require("../dist/tests/rest-role-scope-tests.js");
 const { FileReporter } = require("../dist/utils/file-reporter.js");
 
 FileReporter.restReporter = { append() {} };
@@ -114,11 +117,12 @@ test("role-scope checks honor global scopes, operation overrides, and role requi
 		restRoleScopeIdentities: identities,
 	};
 	try {
-		const manager = new ApiManager(configuration);
-		const apiInfo = await manager.scanApis([]);
-		const generated = Object.values(manager.prepare(apiInfo))
-			.flatMap((group) => Object.values(group).flat())
-			.filter((probe) => probe.name.startsWith("REST role/scope access:"));
+		const apiInfo = await new ApiManager(configuration).scanApis([]);
+		const generated = apiInfo.apis.flatMap((operation) => {
+			const probes = [];
+			addRestRoleScopeTests(0, probes, operation, configuration, [], []);
+			return probes;
+		});
 		assert.equal(generated.length, 2);
 		const results = await Promise.all(
 			generated.map((probe) => probe.executor("")),
