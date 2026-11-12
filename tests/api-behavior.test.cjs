@@ -1740,7 +1740,7 @@ test("unsupported security schemes fail clearly", () => {
 				},
 				"GET /items",
 			),
-		/only HTTP bearer is supported/,
+		/only HTTP bearer and OAuth2 are supported/,
 	);
 	assert.doesNotThrow(() =>
 		assertBearerSecurity(
@@ -1750,6 +1750,42 @@ test("unsupported security schemes fail clearly", () => {
 			},
 			"GET /items",
 		),
+	);
+	assert.doesNotThrow(() =>
+		assertBearerSecurity(
+			[{ oauth: ["read"] }],
+			{
+				oauth: {
+					type: "oauth2",
+					flows: {
+						clientCredentials: {
+							tokenUrl: "https://example.invalid/token",
+							scopes: { read: "Read data" },
+						},
+					},
+				},
+			},
+			"GET /items",
+		),
+	);
+	assert.throws(
+		() =>
+			assertBearerSecurity(
+				[{ oauth: ["unknown"] }],
+				{
+					oauth: {
+						type: "oauth2",
+						flows: {
+							clientCredentials: {
+								tokenUrl: "https://example.invalid/token",
+								scopes: { read: "Read data" },
+							},
+						},
+					},
+				},
+				"GET /items",
+			),
+		/Undeclared OAuth2 scope unknown/,
 	);
 });
 

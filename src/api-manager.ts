@@ -21,6 +21,7 @@ import {
 	type TypeDescription,
 } from "./schema/type-description";
 import { addAuthTests } from "./tests/auth-tests";
+import { addRestRoleScopeTests } from "./tests/rest-role-scope-tests";
 import { addRestAuthorizationTests } from "./tests/rest-authorization-tests";
 import { addMalformedRequestTests } from "./tests/malformed-request-tests";
 import { prepareResponseContracts } from "./tests/response-contract-checker";
@@ -50,6 +51,7 @@ import OperationObject = OpenAPIV3.OperationObject;
 
 interface ExtendedAPI extends OpenAPIV3.OperationObject {
 	"x-duration"?: number;
+	"x-roles"?: unknown;
 }
 
 export class ApiManager {
@@ -259,6 +261,14 @@ export class ApiManager {
 			index = addAuthTests(index, out, testParameters, this.configuration);
 		}
 		index = addRestAuthorizationTests(index, out, api, this.configuration);
+		index = addRestRoleScopeTests(
+			index,
+			out,
+			api,
+			this.configuration,
+			validQueryParameterVariations,
+			validPathParameterVariations,
+		);
 		index = addValidDataTests(index, out, testParameters, this.configuration);
 		index = addInvalidDataTests(index, out, testParameters, this.configuration);
 		addInvalidBodiesTests(index, out, testParameters, this.configuration);
@@ -329,6 +339,11 @@ export class ApiManager {
 			if (!this.apiMatch(name, args)) {
 				continue;
 			}
+			if ("x-roles" in (item as Record<string, unknown>)) {
+				throw new Error(
+					`x-roles is supported only on OpenAPI operations, not path items (${name})`,
+				);
+			}
 
 			const allowedMethods = Object.values(HttpMethods)
 				.filter((candidate) => item[candidate])
@@ -341,10 +356,17 @@ export class ApiManager {
 				const pathEntry: OperationObject<object> | undefined = item[method];
 				if (pathEntry) {
 					const security = pathEntry.security ?? globalSecurity;
+					const entry = pathEntry as ExtendedAPI;
+					const operationName = `${method.toUpperCase()} ${name}`;
+					const requiredRoles = requiredOpenApiRoles(entry, operationName);
 					assertBearerSecurity(
 						security,
 						securitySchemes,
 						`${method.toUpperCase()} ${name}`,
+					);
+					const oauthScopeAlternatives = scopeAlternatives(
+						security,
+						securitySchemes,
 					);
 					const body = prepareBody(
 						pathEntry.requestBody as OpenAPIV3.RequestBodyObject,
@@ -362,7 +384,6 @@ export class ApiManager {
 						refs,
 					);
 
-					const entry = pathEntry as ExtendedAPI;
 					let duration = 300;
 					if (entry["x-duration"]) {
 						duration = entry["x-duration"];
@@ -378,6 +399,8 @@ export class ApiManager {
 						body: body,
 						duration,
 						securityHeaders: headers,
+						requiredRoles,
+						oauthScopeAlternatives,
 						resolvedQueryParameters: {},
 						resolvedPathParameters: {},
 					});
@@ -415,6 +438,44 @@ export class ApiManager {
 	}
 }
 
+function requiredOpenApiRoles(
+	operation: ExtendedAPI,
+	operationName: string,
+): string[] {
+	const value = operation["x-roles"];
+	if (value === undefined) return [];
+	if (
+		!Array.isArray(value) ||
+		value.some((role) => typeof role !== "string" || !role.trim()) ||
+		new Set(value).size !== value.length
+	) {
+		throw new Error(
+			`Unsupported x-roles shape for ${operationName}; expected an array of unique non-empty role names`,
+		);
+	}
+	return value;
+}
+
+function scopeAlternatives(
+	requirements: OpenAPIV3.SecurityRequirementObject[],
+	schemes: Record<
+		string,
+		OpenAPIV3.SecuritySchemeObject | OpenAPIV3.ReferenceObject
+	>,
+): string[][] {
+	if (requirements.length === 0) return [[]];
+	return requirements.map((requirement) => {
+		const scopes: string[] = [];
+		for (const [name, requested] of Object.entries(requirement)) {
+			const scheme = schemes[name];
+			if (scheme && !("$ref" in scheme) && scheme.type === "oauth2") {
+				scopes.push(...requested);
+			}
+		}
+		return [...new Set(scopes)];
+	});
+}
+
 export function assertBearerSecurity(
 	requirements: OpenAPIV3.SecurityRequirementObject[],
 	schemes: Record<
@@ -424,17 +485,37 @@ export function assertBearerSecurity(
 	operation: string,
 ): void {
 	for (const requirement of requirements) {
-		for (const name of Object.keys(requirement)) {
+		for (const [name, requestedScopes] of Object.entries(requirement)) {
 			const scheme = schemes[name];
-			if (
-				!scheme ||
-				"$ref" in scheme ||
-				scheme.type !== "http" ||
-				scheme.scheme.toLowerCase() !== "bearer"
-			) {
+			if (!scheme || "$ref" in scheme) {
 				throw new Error(
-					`Unsupported security scheme ${name} for ${operation}; only HTTP bearer is supported`,
+					`Unsupported security scheme ${name} for ${operation}; only HTTP bearer and OAuth2 are supported`,
 				);
+			}
+			if (scheme.type === "http" && scheme.scheme.toLowerCase() === "bearer") {
+				if (requestedScopes.length > 0) {
+					throw new Error(
+						`HTTP bearer security scheme ${name} cannot declare OAuth2 scopes for ${operation}`,
+					);
+				}
+				continue;
+			}
+			if (scheme.type !== "oauth2") {
+				throw new Error(
+					`Unsupported security scheme ${name} for ${operation}; only HTTP bearer and OAuth2 are supported`,
+				);
+			}
+			const declaredScopes = new Set(
+				Object.values(scheme.flows ?? {}).flatMap((flow) =>
+					flow ? Object.keys(flow.scopes) : [],
+				),
+			);
+			for (const scope of requestedScopes) {
+				if (!declaredScopes.has(scope)) {
+					throw new Error(
+						`Undeclared OAuth2 scope ${scope} in ${operation} security requirement ${name}`,
+					);
+				}
 			}
 		}
 	}

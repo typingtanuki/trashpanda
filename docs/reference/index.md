@@ -15,6 +15,8 @@
 - [Postman collection checks](tests/postman.md)
 - [TLS posture checks](tests/tls.md)
 
+
+- [OpenAPI roles and scopes checks](tests/rest-roles-scopes.md)
 ## Existing suite references
 
 These pages describe suite behavior; use the protocol-specific check pages above to see whether a suite applies.

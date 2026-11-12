@@ -54,6 +54,8 @@ export interface Api {
 	duration: number;
 	method: HttpMethods;
 	securityHeaders: string[];
+	requiredRoles?: string[];
+	oauthScopeAlternatives?: string[][];
 	possibleStatuses: string[];
 	responseContracts?: Record<
 		string,

@@ -24,6 +24,7 @@ export enum TestSuites {
 	rest_injection_errors = "rest_injection_errors",
 	rest_file_path = "rest_file_path",
 	rest_authorization = "rest_authorization",
+	rest_roles_scopes = "rest_roles_scopes",
 	rest_jwt_unsigned = "rest_jwt_unsigned",
 	rest_security_posture = "rest_security_posture",
 	rest_platform_fingerprints = "rest_platform_fingerprints",
@@ -80,6 +81,19 @@ const configurationSchema = z
 				}),
 			)
 			.length(2)
+			.optional(),
+		restRoleScopeIdentities: z
+			.array(
+				z.object({
+					name: z.string().min(1),
+					roles: z.array(z.string().min(1)).default([]),
+					scopes: z.array(z.string().min(1)).default([]),
+					user: z.string().optional(),
+					password: z.string().optional(),
+				}),
+			)
+			.min(2)
+			.max(8)
 			.optional(),
 		restAuthorizationProbes: z
 			.array(
@@ -261,6 +275,30 @@ const configurationSchema = z
 			});
 		}
 		if (
+			configuration.suites.includes(TestSuites.rest_roles_scopes) &&
+			configuration.protocol !== "rest"
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["suites"],
+				message: "OpenAPI roles/scopes checks require protocol=rest",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.rest_roles_scopes) &&
+			(!configuration.restRoleScopeIdentities?.length ||
+				!configuration.hasAuth ||
+				!configuration.loginEndpoint ||
+				!configuration.loginPayload)
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["restRoleScopeIdentities"],
+				message:
+					"OpenAPI roles/scopes checks require at least two identities, configured login, and per-identity roles/scopes",
+			});
+		}
+		if (
 			configuration.suites.includes(TestSuites.rest_authorization) &&
 			!configuration.restAuthorizationProbes?.length
 		) {
@@ -362,9 +400,18 @@ export function parseConfiguration(value: unknown): TrashPandaConfiguration {
 export function configurationForSaving(
 	configuration: TrashPandaConfiguration,
 ): TrashPandaConfiguration {
-	const { restAuthorizationUsers: _restAuthorizationUsers, ...safe } =
-		configuration;
-	return { ...safe, password: "" };
+	const {
+		restAuthorizationUsers: _restAuthorizationUsers,
+		restRoleScopeIdentities,
+		...safe
+	} = configuration;
+	return {
+		...safe,
+		restRoleScopeIdentities: restRoleScopeIdentities?.map(
+			({ name, roles, scopes }) => ({ name, roles, scopes }),
+		),
+		password: "",
+	};
 }
 
 export interface TrashPandaConfiguration {
@@ -397,6 +444,13 @@ export interface TrashPandaConfiguration {
 		name: string;
 		user: string;
 		password: string;
+	}>;
+	restRoleScopeIdentities?: Array<{
+		name: string;
+		roles: string[];
+		scopes: string[];
+		user?: string;
+		password?: string;
 	}>;
 	restAuthorizationProbes?: Array<{
 		name: string;
@@ -446,6 +500,34 @@ export async function promptRestAuthorizationUsers(
 		users.push({ name, user, password });
 	}
 	return { ...configuration, restAuthorizationUsers: users };
+}
+export async function promptRestRoleScopeCredentials(
+	configuration: TrashPandaConfiguration,
+): Promise<TrashPandaConfiguration> {
+	if (!configuration.suites.includes(TestSuites.rest_roles_scopes)) {
+		return configuration;
+	}
+	const identities = configuration.restRoleScopeIdentities ?? [];
+	if (identities.length < 2) {
+		throw new Error(
+			"Roles/scopes checks require at least two configured identities",
+		);
+	}
+	const configured = [];
+	for (const identity of identities) {
+		const user = await input({
+			message: `Username for role/scope identity ${identity.name}:`,
+			default: blankToUndefined(identity.user ?? ""),
+		});
+		const password = await inputPassword({
+			message: `Password for role/scope identity ${identity.name}:`,
+		});
+		if (!user.trim() || !password) {
+			throw new Error(`Identity ${identity.name} requires login credentials`);
+		}
+		configured.push({ ...identity, user, password });
+	}
+	return { ...configuration, restRoleScopeIdentities: configured };
 }
 
 export async function interactiveConfiguration(): Promise<{
@@ -641,6 +723,11 @@ export async function interactiveConfiguration(): Promise<{
 				checked: defaults.suites.includes(TestSuites.rest_authorization),
 			},
 			{
+				name: "OpenAPI x-roles and OAuth2 scope authorization",
+				value: TestSuites.rest_roles_scopes,
+				checked: defaults.suites.includes(TestSuites.rest_roles_scopes),
+			},
+			{
 				name: "REST file-path traversal checks (read-only operations)",
 				value: TestSuites.rest_file_path,
 				checked: defaults.suites.includes(TestSuites.rest_file_path),
@@ -748,6 +835,21 @@ export async function interactiveConfiguration(): Promise<{
 			});
 		}
 	}
+	let restRoleScopeIdentities = defaults.restRoleScopeIdentities ?? [];
+	if (protocol === "rest" && suites.includes(TestSuites.rest_roles_scopes)) {
+		const identities = await input({
+			message:
+				"Role/scope identities (JSON array of {name, roles, scopes}; credentials are prompted separately):",
+			default: safeStringify(
+				restRoleScopeIdentities.map(({ name, roles, scopes }) => ({
+					name,
+					roles,
+					scopes,
+				})),
+			),
+		});
+		restRoleScopeIdentities = JSON.parse(identities);
+	}
 
 	let graphqlMutationsEnabled = defaults.graphqlMutationsEnabled ?? false;
 	let graphqlMutationProbes = defaults.graphqlMutationProbes ?? [];
@@ -794,6 +896,7 @@ export async function interactiveConfiguration(): Promise<{
 		graphqlMutationProbes,
 		restAuthorizationProbes,
 		restAuthorizationMutationsEnabled,
+		restRoleScopeIdentities,
 		api,
 		user,
 		password: blankToUndefined(password) ?? defaults.password,
@@ -805,6 +908,7 @@ export async function interactiveConfiguration(): Promise<{
 		suites: suites,
 	};
 	response = await promptRestAuthorizationUsers(response);
+	response = await promptRestRoleScopeCredentials(response);
 	const save = await confirm({
 		message: "Save configuration ?",
 		default: false,
