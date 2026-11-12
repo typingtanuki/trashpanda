@@ -12,6 +12,7 @@
 - [GraphQL support](graphql.md)
 - [WSDL definition parsing](tests/wsdl.md)
 - [SOAP API checks](tests/soap.md)
+- [Postman collection checks](tests/postman.md)
 
 ## Existing suite references
 

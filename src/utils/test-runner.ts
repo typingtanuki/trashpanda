@@ -15,7 +15,10 @@ export async function runTestsForApi(
 	configuration: TrashPandaConfiguration,
 ): Promise<number> {
 	const context: TestRunnerContext = {
-		token: configuration.hasAuth ? await getToken(configuration) : "",
+		token:
+			configuration.protocol !== "postman" && configuration.hasAuth
+				? await getToken(configuration)
+				: "",
 		failedTypes: new Set(),
 		slowestApi: 0,
 		totalTests: 0,
@@ -37,7 +40,11 @@ export async function runTestsForApi(
 			testBar?.increment();
 			context.totalTests++;
 
-			if (Date.now() - tokenTime > 1000 * 60 * 30) {
+			if (
+				configuration.protocol !== "postman" &&
+				configuration.hasAuth &&
+				Date.now() - tokenTime > 1000 * 60 * 30
+			) {
 				context.token = await getToken(configuration);
 				tokenTime = Date.now();
 			}

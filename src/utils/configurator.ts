@@ -37,10 +37,12 @@ export enum TestSuites {
 
 const configurationSchema = z
 	.object({
-		protocol: z.enum(["rest", "graphql", "soap"]).optional(),
+		protocol: z.enum(["rest", "graphql", "soap", "postman"]).optional(),
 		swagger: z.string().optional(),
 		wsdl: z.string().optional(),
 		soapOperations: z.array(z.string().min(1)).max(20).optional(),
+		postmanCollection: z.string().optional(),
+		postmanEnvironment: z.string().optional(),
 		schema: z.string().optional(),
 		introspectSchema: z.boolean().optional(),
 		graphqlAuthorizationProbes: z
@@ -154,6 +156,16 @@ const configurationSchema = z
 					message: "SOAP operation selections must be unique",
 				});
 			}
+		}
+		if (
+			configuration.protocol === "postman" &&
+			!configuration.postmanCollection
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["postmanCollection"],
+				message: "Postman protocol requires a collection v2.1 JSON path",
+			});
 		}
 		if (
 			configuration.protocol === "graphql" &&
@@ -330,7 +342,10 @@ const configurationSchema = z
 				message: "Endpoint schema introspection is only available for GraphQL",
 			});
 		}
-		if (configuration.protocol === "rest" && !configuration.swagger) {
+		if (
+			(!configuration.protocol || configuration.protocol === "rest") &&
+			!configuration.swagger
+		) {
 			context.addIssue({
 				code: "custom",
 				path: ["swagger"],
@@ -352,10 +367,12 @@ export function configurationForSaving(
 }
 
 export interface TrashPandaConfiguration {
-	protocol?: "rest" | "graphql" | "soap";
+	protocol?: "rest" | "graphql" | "soap" | "postman";
 	swagger?: string;
 	wsdl?: string;
 	soapOperations?: string[];
+	postmanCollection?: string;
+	postmanEnvironment?: string;
 	schema?: string;
 	introspectSchema?: boolean;
 	graphqlAuthorizationProbes?: Array<{
@@ -439,6 +456,8 @@ export async function interactiveConfiguration(): Promise<{
 		swagger: "",
 		wsdl: "",
 		soapOperations: [],
+		postmanCollection: "",
+		postmanEnvironment: "",
 		schema: "",
 		api: "",
 		user: "",
@@ -491,6 +510,7 @@ export async function interactiveConfiguration(): Promise<{
 			{ name: "REST (OpenAPI/Swagger)", value: "rest" },
 			{ name: "GraphQL", value: "graphql" },
 			{ name: "SOAP (WSDL 1.1)", value: "soap" },
+			{ name: "Postman Collection v2.1", value: "postman" },
 		],
 		default: defaults.protocol ?? "rest",
 	});
@@ -521,6 +541,21 @@ export async function interactiveConfiguration(): Promise<{
 					.map((operation) => operation.trim())
 					.filter(Boolean)
 			: [];
+	const postmanCollection =
+		protocol === "postman"
+			? await input({
+					message: "Path to Postman Collection v2.1 JSON:",
+					default: blankToUndefined(defaults.postmanCollection ?? ""),
+				})
+			: "";
+	const postmanEnvironment =
+		protocol === "postman"
+			? await input({
+					message:
+						"Optional Postman environment JSON path (contains secrets; kept out of config):",
+					default: blankToUndefined(defaults.postmanEnvironment ?? ""),
+				})
+			: "";
 	const introspectSchema =
 		protocol === "graphql"
 			? await confirm({
@@ -540,10 +575,13 @@ export async function interactiveConfiguration(): Promise<{
 		default: blankToUndefined(defaults.api),
 	});
 
-	const hasAuth = await confirm({
-		message: "Has auth ?",
-		default: defaults.hasAuth,
-	});
+	const hasAuth =
+		protocol === "postman"
+			? false
+			: await confirm({
+					message: "Has auth ?",
+					default: defaults.hasAuth,
+				});
 
 	let loginEndpoint = defaults.loginEndpoint;
 	let loginPayload = defaults.loginPayload;
@@ -742,6 +780,8 @@ export async function interactiveConfiguration(): Promise<{
 		swagger,
 		wsdl,
 		soapOperations,
+		postmanCollection,
+		postmanEnvironment,
 		schema,
 		graphqlAuthorizationProbes,
 		graphqlMutationsEnabled,
