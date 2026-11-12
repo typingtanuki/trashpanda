@@ -21,6 +21,7 @@ import { PerformanceChecker } from "./performance-checker";
 import { inspectInjectionObservation } from "./injection-observation";
 import { inspectFilePathObservation } from "./file-path-observation";
 import { inspectSecurityPosture } from "./security-posture-observation";
+import { inspectPlatformFingerprints } from "./platform-fingerprint-observation";
 import {
 	checkMethodBehavior,
 	checkResponseContract,
@@ -287,6 +288,10 @@ export async function checkValidation(
 			response,
 			configuration.api,
 			configuration.suites.includes(TestSuites.rest_security_posture),
+		),
+		...inspectPlatformFingerprints(
+			response,
+			configuration.suites.includes(TestSuites.rest_platform_fingerprints),
 		),
 	].filter((observation): observation is string => !!observation);
 	const observation = observations.join("; ");

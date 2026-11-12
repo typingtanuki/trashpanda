@@ -26,6 +26,7 @@ export enum TestSuites {
 	rest_authorization = "rest_authorization",
 	rest_jwt_unsigned = "rest_jwt_unsigned",
 	rest_security_posture = "rest_security_posture",
+	rest_platform_fingerprints = "rest_platform_fingerprints",
 	graphql_resource_exhaustion = "graphql_resource_exhaustion",
 	graphql_batching = "graphql_batching",
 	graphql_schema_discovery = "graphql_schema_discovery",
@@ -195,6 +196,16 @@ const configurationSchema = z
 				code: "custom",
 				path: ["suites"],
 				message: "REST security posture checks require protocol=rest",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.rest_platform_fingerprints) &&
+			configuration.protocol === "graphql"
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["suites"],
+				message: "REST platform fingerprints require protocol=rest",
 			});
 		}
 		if (
@@ -550,6 +561,13 @@ export async function interactiveConfiguration(): Promise<{
 				name: "REST CORS, security-header, and cache observations (read-only)",
 				value: TestSuites.rest_security_posture,
 				checked: defaults.suites.includes(TestSuites.rest_security_posture),
+			},
+			{
+				name: "REST framework/cloud response fingerprints (informational)",
+				value: TestSuites.rest_platform_fingerprints,
+				checked: defaults.suites.includes(
+					TestSuites.rest_platform_fingerprints,
+				),
 			},
 			{
 				name: "Side Injection",

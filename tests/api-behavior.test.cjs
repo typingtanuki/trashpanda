@@ -41,6 +41,9 @@ const { addAuthTests } = require("../dist/tests/auth-tests.js");
 const {
 	inspectSecurityPosture,
 } = require("../dist/tests/security-posture-observation.js");
+const {
+	inspectPlatformFingerprints,
+} = require("../dist/tests/platform-fingerprint-observation.js");
 
 test("API injection probes are opt-in, bounded, and report only heuristic error signatures", () => {
 	const sqlProbe = { reasonOfInterest: "SQL Injection" };
@@ -232,6 +235,24 @@ test("REST posture observations flag CORS, cache, and transport evidence without
 	assert.equal(
 		inspectSecurityPosture(api, response, "http://api.test", false).length,
 		0,
+	);
+});
+
+test("platform fingerprints use bounded response-header signatures and stay informational", () => {
+	const response = {
+		responseHeaders: {
+			"X-Powered-By": "Express",
+			"x-amzn-requestid": "request-id",
+		},
+	};
+	const observations = inspectPlatformFingerprints(response, true);
+	assert.equal(observations.length, 2);
+	assert.match(observations.join(" "), /Express/);
+	assert.match(observations.join(" "), /AWS API Gateway/);
+	assert.deepEqual(inspectPlatformFingerprints(response, false), []);
+	assert.deepEqual(
+		inspectPlatformFingerprints({ responseHeaders: { server: "nginx" } }, true),
+		[],
 	);
 });
 

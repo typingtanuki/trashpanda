@@ -2,25 +2,27 @@
 
 Configuration is prompted interactively and optionally saved as `trashpanda-<project>.json` in the current directory. GraphQL schemas can be loaded from local SDL or, when explicitly enabled, imported from endpoint introspection.
 
-| Field                           | Meaning                                                                                                                                                              |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `protocol`                      | `rest` (default for older configs) or `graphql`.                                                                                                                     |
-| `swagger`                       | REST OpenAPI/Swagger source, local path or URL.                                                                                                                      |
-| `schema`                        | Local GraphQL SDL file path when `protocol` is `graphql` and `introspectSchema` is false.                                                                            |
-| `introspectSchema`              | Set to `true` to import the schema from the configured GraphQL endpoint.                                                                                             |
-| `api`                           | REST base URL or GraphQL HTTP endpoint URL.                                                                                                                          |
-| `hasAuth`                       | Whether to obtain and use an authentication token.                                                                                                                   |
-| `user`, `password`              | Login credentials. Blank input reuses a password only from a loaded legacy config.                                                                                   |
-| `loginEndpoint`, `loginPayload` | Login request endpoint and payload.                                                                                                                                  |
-| `skip`                          | REST path or GraphQL operation-name substrings to exclude.                                                                                                           |
-| `match`                         | When nonempty, REST path or GraphQL operation-name substrings to include.                                                                                            |
-| `suites`                        | Selected suite identifiers; opt-in security checks include `rest_file_path`, `rest_authorization`, `rest_jwt_unsigned`, `rest_security_posture`, and GraphQL probes. |
+| Field                           | Meaning                                                                                                                                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `protocol`                      | `rest` (default for older configs) or `graphql`.                                                                                                                                                   |
+| `swagger`                       | REST OpenAPI/Swagger source, local path or URL.                                                                                                                                                    |
+| `schema`                        | Local GraphQL SDL file path when `protocol` is `graphql` and `introspectSchema` is false.                                                                                                          |
+| `introspectSchema`              | Set to `true` to import the schema from the configured GraphQL endpoint.                                                                                                                           |
+| `api`                           | REST base URL or GraphQL HTTP endpoint URL.                                                                                                                                                        |
+| `hasAuth`                       | Whether to obtain and use an authentication token.                                                                                                                                                 |
+| `user`, `password`              | Login credentials. Blank input reuses a password only from a loaded legacy config.                                                                                                                 |
+| `loginEndpoint`, `loginPayload` | Login request endpoint and payload.                                                                                                                                                                |
+| `skip`                          | REST path or GraphQL operation-name substrings to exclude.                                                                                                                                         |
+| `match`                         | When nonempty, REST path or GraphQL operation-name substrings to include.                                                                                                                          |
+| `suites`                        | Selected suite identifiers; opt-in security checks include `rest_file_path`, `rest_authorization`, `rest_jwt_unsigned`, `rest_security_posture`, `rest_platform_fingerprints`, and GraphQL probes. |
 
 `rest_injection_errors` adds bounded SQL, NoSQL, template, and harmless command-marker values to generated REST string cases. Recognizable backend error signatures are reported as informational heuristics, not proof of execution. These checks send API requests only; they do not launch a browser.
 
 `rest_file_path` adds six bounded traversal values to string fields and parameters whose names indicate file or path data. These probes run only for GET, HEAD, and OPTIONS; response signatures are informational and require manual review. Multipart uploads and endpoint enumeration are unsupported; see [file-path checks](tests/file-paths.md).
 
 `rest_security_posture` sends an `Origin` header only on GET, HEAD, and OPTIONS operations and reports CORS, response-header, cache, and cleartext-HTTP observations. These do not confirm a vulnerability; details and exclusions are in [misconfiguration observations](tests/misconfiguration.md).
+
+`rest_platform_fingerprints` reports matches from response-header signatures without sending extra requests. These are informational hints; see [framework/cloud fingerprint limits](tests/platform-fingerprints.md).
 
 Protocol boundaries and unsupported WebSocket, gRPC, and HTTP request-smuggling checks are documented in [API protocol support](tests/protocol-support.md).
 
