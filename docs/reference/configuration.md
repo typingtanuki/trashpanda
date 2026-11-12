@@ -26,6 +26,8 @@ Configuration is prompted interactively and optionally saved as `trashpanda-<pro
 
 Protocol boundaries and unsupported WebSocket, gRPC, and HTTP request-smuggling checks are documented in [API protocol support](tests/protocol-support.md).
 
+Passive traffic analysis, HAR import, content crawling, and browser discovery are out of scope; see the [passive-analysis decision](tests/passive-analysis.md).
+
 `graphqlMutationsEnabled` must be set to `true` to enable state-changing GraphQL mutation checks. `graphqlMutationProbes` provides each mutation query, a read-only `verifyQuery` and expected `allow`/`reject` result; its state is compared before and after the mutation. Mutations run once and are not rolled back, so use only a disposable test environment. `graphqlAuthorizationProbes` configures caller-authored, schema-validated read-only queries for `graphql_authorization`. Each probe has a `name`, `query`, optional `variables`, an `identity` (`anonymous` or `configured`), and `expected` (`allow` or `reject`). The suite requires `hasAuth: true`; it supports anonymous and the single configured login identity, not arbitrary roles. Probes are limited to one query, 16 KiB, depth 16, 100 fields, and 20 aliases. Example:
 
 ```json
