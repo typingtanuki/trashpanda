@@ -21,6 +21,7 @@ export enum TestSuites {
 	side_injection = "side_injection",
 	advanced_strings = "advanced_strings",
 	malformed_requests = "malformed_requests",
+	rest_injection_errors = "rest_injection_errors",
 	graphql_resource_exhaustion = "graphql_resource_exhaustion",
 	graphql_batching = "graphql_batching",
 	graphql_schema_discovery = "graphql_schema_discovery",
@@ -97,6 +98,16 @@ const configurationSchema = z
 				code: "custom",
 				path: ["suites"],
 				message: "GraphQL-specific test suites require protocol=graphql",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.rest_injection_errors) &&
+			configuration.protocol === "graphql"
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["suites"],
+				message: "REST injection probes require protocol=rest",
 			});
 		}
 		if (
@@ -336,6 +347,11 @@ export async function interactiveConfiguration(): Promise<{
 				name: "Performance",
 				value: TestSuites.performance,
 				checked: defaults.suites.includes(TestSuites.performance),
+			},
+			{
+				name: "REST injection and backend-error observations",
+				value: TestSuites.rest_injection_errors,
+				checked: defaults.suites.includes(TestSuites.rest_injection_errors),
 			},
 			{
 				name: "Side Injection",

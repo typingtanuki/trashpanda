@@ -23,6 +23,67 @@ const {
 	unfilterMinMaxLength,
 } = require("../dist/utils/data-builder.js");
 const { CliManager } = require("../dist/utils/cli-manager.js");
+const {
+	inspectInjectionObservation,
+} = require("../dist/tests/injection-observation.js");
+const {
+	allStrings,
+} = require("../dist/generators/utils/strings/all-strings.js");
+
+test("API injection probes are opt-in, bounded, and report only heuristic error signatures", () => {
+	const sqlProbe = { reasonOfInterest: "SQL Injection" };
+	assert.match(
+		inspectInjectionObservation(
+			sqlProbe,
+			"SQLSTATE[42000]: syntax error",
+			true,
+		),
+		/informational heuristic, not proof/i,
+	);
+	assert.equal(
+		inspectInjectionObservation(sqlProbe, "SQLSTATE[42000]", false),
+		undefined,
+	);
+	assert.equal(
+		inspectInjectionObservation(sqlProbe, "request accepted", true),
+		undefined,
+	);
+	assert.equal(
+		inspectInjectionObservation(
+			{ reasonOfInterest: "ordinary input" },
+			"SQLSTATE[42000]",
+			true,
+		),
+		undefined,
+	);
+
+	const defaultValues = allStrings("value", undefined, undefined, []);
+	assert.equal(
+		defaultValues.some(
+			({ reasonOfInterest }) => reasonOfInterest === "SQL Injection",
+		),
+		false,
+	);
+	const injectionValues = allStrings("value", undefined, undefined, [
+		"rest_injection_errors",
+	]);
+	assert.deepEqual(
+		new Set(
+			injectionValues
+				.filter(({ reasonOfInterest }) =>
+					["SQL Injection", "NoSQL Injection", "Template Injection"].includes(
+						reasonOfInterest,
+					),
+				)
+				.map(({ reasonOfInterest }) => reasonOfInterest),
+		),
+		new Set(["SQL Injection", "NoSQL Injection", "Template Injection"]),
+	);
+	assert.equal(
+		injectionValues.some(({ value }) => /DROP TABLE|EXEC\s+sp_/i.test(value)),
+		false,
+	);
+});
 
 test("request bodies preserve falsy JSON values and omit blanks", () => {
 	for (const value of [false, 0, ""]) assert.equal(shouldSendBody(value), true);
@@ -121,6 +182,21 @@ test("configuration validation rejects malformed fields and non-HTTP URLs", () =
 			swagger: "",
 			schema: "schema.graphql",
 		},
+	);
+	assert.deepEqual(
+		parseConfiguration({ ...valid, suites: ["rest_injection_errors"] }),
+		{ ...valid, suites: ["rest_injection_errors"] },
+	);
+	assert.throws(
+		() =>
+			parseConfiguration({
+				...valid,
+				protocol: "graphql",
+				swagger: "",
+				schema: "schema.graphql",
+				suites: ["rest_injection_errors"],
+			}),
+		/REST injection probes require protocol=rest/,
 	);
 	assert.deepEqual(
 		parseConfiguration({

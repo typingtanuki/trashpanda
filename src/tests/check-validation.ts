@@ -2,7 +2,10 @@ import { match, P } from "ts-pattern";
 
 import type { TrackingValue } from "../generators/possible-values";
 import type { Api } from "../utils/api";
-import type { TrashPandaConfiguration } from "../utils/configurator";
+import {
+	TestSuites,
+	type TrashPandaConfiguration,
+} from "../utils/configurator";
 import { FileReporter } from "../utils/file-reporter";
 import { rest, type RestResponse } from "../utils/rest";
 import { safeStringify } from "../utils/safe-stringify";
@@ -15,6 +18,7 @@ import {
 import type { ApiResponseDetails } from "../utils/types";
 import { makeCurlCommand } from "../report/file-reporter";
 import { PerformanceChecker } from "./performance-checker";
+import { inspectInjectionObservation } from "./injection-observation";
 import {
 	checkMethodBehavior,
 	checkResponseContract,
@@ -264,9 +268,16 @@ export async function checkValidation(
 	);
 	cause = cause ?? performanceIssue;
 
+	const observation = inspectInjectionObservation(
+		body,
+		response.responseText,
+		configuration.suites.includes(TestSuites.rest_injection_errors) ||
+			configuration.suites.includes(TestSuites.side_injection),
+	);
 	return {
 		...response,
 		cause,
+		...(observation ? { observation } : {}),
 		body,
 		url: configuration.api + api.path,
 	};

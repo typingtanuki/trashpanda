@@ -6,6 +6,10 @@ import { stringsReserved } from "./strings-reserved";
 import { stringsScriptInjection } from "./strings-script-injection";
 import { stringsSpecialFiles } from "./strings-special-files";
 import { stringsSqlInjection } from "./strings-sql-injection";
+import {
+	stringsNoSqlInjection,
+	stringsTemplateInjection,
+} from "./strings-api-injection";
 import { stringsSymbols } from "./strings-symbols";
 import { stringsUnicode } from "./strings-unicode";
 import { TestSuites } from "../../../utils/configurator";
@@ -51,7 +55,13 @@ export function allStrings(
 
 		...stringsScriptInjection(parameterName, tests),
 		...stringsCommandInjection(parameterName, tests),
-		...stringsSqlInjection(parameterName),
+		...(tests.includes(TestSuites.rest_injection_errors)
+			? [
+					...stringsSqlInjection(parameterName),
+					...stringsNoSqlInjection(parameterName),
+					...stringsTemplateInjection(parameterName),
+				]
+			: []),
 		...stringsInsultChecker(parameterName, tests),
 		...stringsUnicode(parameterName, tests),
 		...stringsSpecialFiles(parameterName, tests),

@@ -16,6 +16,8 @@ Configuration is prompted interactively and optionally saved as `trashpanda-<pro
 | `match`                         | When nonempty, REST path or GraphQL operation-name substrings to include.                                                                                                                                                   |
 | `suites`                        | Selected test-suite identifiers, including opt-in `graphql_resource_exhaustion`, `graphql_batching`, `graphql_schema_discovery`, `graphql_authorization`, `graphql_mutation_safety`, and `graphql_injection_errors` probes. |
 
+`rest_injection_errors` adds bounded SQL, NoSQL, template, and harmless command-marker values to generated REST string cases. Recognizable backend error signatures are reported as informational heuristics, not proof of execution. These checks send API requests only; they do not launch a browser.
+
 `graphqlMutationsEnabled` must be set to `true` to enable state-changing GraphQL mutation checks. `graphqlMutationProbes` provides each mutation query, a read-only `verifyQuery` and expected `allow`/`reject` result; its state is compared before and after the mutation. Mutations run once and are not rolled back, so use only a disposable test environment. `graphqlAuthorizationProbes` configures caller-authored, schema-validated read-only queries for `graphql_authorization`. Each probe has a `name`, `query`, optional `variables`, an `identity` (`anonymous` or `configured`), and `expected` (`allow` or `reject`). The suite requires `hasAuth: true`; it supports anonymous and the single configured login identity, not arbitrary roles. Probes are limited to one query, 16 KiB, depth 16, 100 fields, and 20 aliases. Example:
 
 ```json

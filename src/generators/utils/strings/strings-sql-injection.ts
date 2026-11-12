@@ -5,15 +5,12 @@ export function stringsSqlInjection(
 	parameterName: string,
 ): TrackingValue<string>[] {
 	return [
-		"1;DROP TABLE users",
-		"1'; DROP TABLE users-- 1",
-		"' OR 1=1 -- 1",
 		"' OR '1'='1",
-		'"; EXEC sp_MSForEachTable "DROP TABLE ?"; --',
-		'1"; DROP TABLE users-- 1',
-		'" OR 1=1 -- 1',
+		"' AND '1'='2",
 		'" OR "1"="1',
-		'"; EXEC sp_MSForEachTable "DROP TABLE ?"; --',
+		'" AND "1"="2',
+		"') OR ('1'='1",
+		"') AND ('1'='2",
 	].map((value: string) => {
 		return {
 			value,

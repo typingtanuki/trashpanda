@@ -6,20 +6,23 @@ export function stringsCommandInjection(
 	parameterName: string,
 	tests: TestSuites[],
 ): TrackingValue<string>[] {
-	if (!tests.includes(TestSuites.side_injection)) {
+	if (
+		!tests.includes(TestSuites.side_injection) &&
+		!tests.includes(TestSuites.rest_injection_errors)
+	) {
 		return [];
 	}
 	return [
-		"/dev/null; touch /tmp/blns.fail ; echo",
-		"`touch /tmp/blns.fail`",
-		"$(touch /tmp/blns.fail)",
-		'@{[system "touch /tmp/blns.fail"]}',
-		"eval(\"puts 'hello world'\")",
-		'System("ls -al /")',
-		"`ls -al /`",
-		'Kernel.exec("ls -al /")',
-		"Kernel.exit(1)",
-		"%x('ls -al /')",
+		"; echo TP_PROBE",
+		"`echo TP_PROBE`",
+		"$(echo TP_PROBE)",
+		'@{[system "echo TP_PROBE"]}',
+		"eval(\"puts 'TP_PROBE'\")",
+		'System("echo TP_PROBE")',
+		"`printf TP_PROBE`",
+		'Kernel.exec("echo TP_PROBE")',
+		"printf TP_PROBE",
+		"%x('echo TP_PROBE')",
 	].map((str: string): TrackingValue<string> => {
 		return {
 			value: str,
