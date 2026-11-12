@@ -13,6 +13,7 @@
 - [WSDL definition parsing](tests/wsdl.md)
 - [SOAP API checks](tests/soap.md)
 - [Postman collection checks](tests/postman.md)
+- [TLS posture checks](tests/tls.md)
 
 ## Existing suite references
 

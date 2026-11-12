@@ -12,11 +12,13 @@ import {
 	interactiveConfiguration,
 	parseConfiguration,
 	promptRestAuthorizationUsers,
+	TestSuites,
 	type TrashPandaConfiguration,
 } from "./utils/configurator";
 import { FileReporter } from "./utils/file-reporter";
 import { shuffle } from "./utils/list";
 import { runTestsForApi } from "./utils/test-runner";
+import { inspectTls } from "./security/tls-check";
 
 const logo: string = `
     _      _
@@ -71,6 +73,22 @@ async function trash(args: string[]): Promise<void> {
 		!(await confirm({ message: "Start ?", default: true }))
 	) {
 		return;
+	}
+	if (config.suites.includes(TestSuites.tls_checks)) {
+		const tlsResult = await inspectTls(config.api);
+		FileReporter.errorReporter.append(
+			`TLS posture evidence:\n${JSON.stringify(tlsResult, null, 2)}\n\n`,
+		);
+		if (tlsResult.protocol) {
+			CliManager.log(
+				`TLS ${tlsResult.endpoint}: ${tlsResult.protocol}, ${tlsResult.cipher ?? "cipher unavailable"}, certificate ${tlsResult.chainTrusted ? "trusted" : "not trusted"}`,
+			);
+		} else {
+			CliManager.warn(`TLS ${tlsResult.endpoint}: no negotiated TLS session`);
+		}
+		for (const issue of tlsResult.issues) {
+			CliManager.warn(`TLS observation: ${issue}`);
+		}
 	}
 
 	let tokenCreationTime = 0;

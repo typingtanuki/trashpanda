@@ -27,6 +27,7 @@ export enum TestSuites {
 	rest_jwt_unsigned = "rest_jwt_unsigned",
 	rest_security_posture = "rest_security_posture",
 	rest_platform_fingerprints = "rest_platform_fingerprints",
+	tls_checks = "tls_checks",
 	graphql_resource_exhaustion = "graphql_resource_exhaustion",
 	graphql_batching = "graphql_batching",
 	graphql_schema_discovery = "graphql_schema_discovery",
@@ -660,6 +661,11 @@ export async function interactiveConfiguration(): Promise<{
 				checked: defaults.suites.includes(
 					TestSuites.rest_platform_fingerprints,
 				),
+			},
+			{
+				name: "TLS certificate, protocol, and cipher posture",
+				value: TestSuites.tls_checks,
+				checked: defaults.suites.includes(TestSuites.tls_checks),
 			},
 			{
 				name: "Side Injection",
