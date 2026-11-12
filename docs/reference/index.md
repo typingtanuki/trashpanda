@@ -10,6 +10,7 @@
 - [Artifacts](artifacts.md)
 - [Runtime behavior](runtime.md)
 - [GraphQL support](graphql.md)
+- [WSDL definition parsing](tests/wsdl.md)
 
 ## Existing suite references
 
