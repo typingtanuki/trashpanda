@@ -22,6 +22,7 @@ export enum TestSuites {
 	advanced_strings = "advanced_strings",
 	malformed_requests = "malformed_requests",
 	rest_injection_errors = "rest_injection_errors",
+	rest_authorization = "rest_authorization",
 	graphql_resource_exhaustion = "graphql_resource_exhaustion",
 	graphql_batching = "graphql_batching",
 	graphql_schema_discovery = "graphql_schema_discovery",
@@ -61,6 +62,49 @@ const configurationSchema = z
 				}),
 			)
 			.optional(),
+		restAuthorizationUsers: z
+			.array(
+				z.object({
+					name: z.string().min(1),
+					user: z.string().min(1),
+					password: z.string().min(1),
+				}),
+			)
+			.length(2)
+			.optional(),
+		restAuthorizationProbes: z
+			.array(
+				z.object({
+					name: z.string().min(1),
+					path: z
+						.string()
+						.startsWith("/")
+						.refine(
+							(path) =>
+								!path.startsWith("//") &&
+								!path.includes("#") &&
+								!path.includes("?"),
+						),
+					method: z.enum([
+						"GET",
+						"HEAD",
+						"OPTIONS",
+						"POST",
+						"PUT",
+						"PATCH",
+						"DELETE",
+					]),
+					pathParameters: z.record(z.string(), z.string()).optional(),
+					query: z
+						.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+						.optional(),
+					body: z.unknown().optional(),
+					expectedUserA: z.enum(["allow", "reject"]),
+					expectedUserB: z.enum(["allow", "reject"]),
+				}),
+			)
+			.optional(),
+		restAuthorizationMutationsEnabled: z.boolean().optional(),
 		api: z
 			.string()
 			.url()
@@ -108,6 +152,51 @@ const configurationSchema = z
 				code: "custom",
 				path: ["suites"],
 				message: "REST injection probes require protocol=rest",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.rest_authorization) &&
+			configuration.protocol === "graphql"
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["suites"],
+				message: "REST authorization probes require protocol=rest",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.rest_authorization) &&
+			!configuration.restAuthorizationProbes?.length
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["restAuthorizationProbes"],
+				message:
+					"REST authorization probes require caller-defined request and identity expectations",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.rest_authorization) &&
+			(!configuration.loginEndpoint || !configuration.loginPayload)
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["loginEndpoint"],
+				message:
+					"REST authorization identities require the configured login endpoint and payload template",
+			});
+		}
+		if (
+			configuration.restAuthorizationProbes?.some(
+				(probe) => !["GET", "HEAD", "OPTIONS"].includes(probe.method),
+			) &&
+			!configuration.restAuthorizationMutationsEnabled
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["restAuthorizationMutationsEnabled"],
+				message:
+					"Non-read-only REST authorization probes require explicit opt-in",
 			});
 		}
 		if (
@@ -174,7 +263,9 @@ export function parseConfiguration(value: unknown): TrashPandaConfiguration {
 export function configurationForSaving(
 	configuration: TrashPandaConfiguration,
 ): TrashPandaConfiguration {
-	return { ...configuration, password: "" };
+	const { restAuthorizationUsers: _restAuthorizationUsers, ...safe } =
+		configuration;
+	return { ...safe, password: "" };
 }
 
 export interface TrashPandaConfiguration {
@@ -199,6 +290,22 @@ export interface TrashPandaConfiguration {
 		identity: "anonymous" | "configured";
 		expected: "allow" | "reject";
 	}>;
+	restAuthorizationUsers?: Array<{
+		name: string;
+		user: string;
+		password: string;
+	}>;
+	restAuthorizationProbes?: Array<{
+		name: string;
+		path: string;
+		method: "GET" | "HEAD" | "OPTIONS" | "POST" | "PUT" | "PATCH" | "DELETE";
+		pathParameters?: Record<string, string>;
+		query?: Record<string, string | number | boolean>;
+		body?: unknown;
+		expectedUserA: "allow" | "reject";
+		expectedUserB: "allow" | "reject";
+	}>;
+	restAuthorizationMutationsEnabled?: boolean;
 	api: string;
 	user: string;
 	password: string;
@@ -208,6 +315,34 @@ export interface TrashPandaConfiguration {
 	skip: string[];
 	match: string[];
 	suites: TestSuites[];
+}
+
+export async function promptRestAuthorizationUsers(
+	configuration: TrashPandaConfiguration,
+): Promise<TrashPandaConfiguration> {
+	if (!configuration.suites.includes(TestSuites.rest_authorization)) {
+		return configuration;
+	}
+	const users: NonNullable<TrashPandaConfiguration["restAuthorizationUsers"]> =
+		[];
+	for (const identity of ["A", "B"]) {
+		const name = await input({
+			message: `Name for authorization user ${identity}:`,
+		});
+		const user = await input({
+			message: `Username for authorization user ${identity}:`,
+		});
+		const password = await inputPassword({
+			message: `Password for authorization user ${identity}:`,
+		});
+		if (!name.trim() || !user.trim() || !password) {
+			throw new Error(
+				"Both authorization identities require a name and credentials",
+			);
+		}
+		users.push({ name, user, password });
+	}
+	return { ...configuration, restAuthorizationUsers: users };
 }
 
 export async function interactiveConfiguration(): Promise<{
@@ -354,6 +489,11 @@ export async function interactiveConfiguration(): Promise<{
 				checked: defaults.suites.includes(TestSuites.rest_injection_errors),
 			},
 			{
+				name: "REST authorization comparisons (two users)",
+				value: TestSuites.rest_authorization,
+				checked: defaults.suites.includes(TestSuites.rest_authorization),
+			},
+			{
 				name: "Side Injection",
 				value: TestSuites.side_injection,
 				checked: defaults.suites.includes(TestSuites.side_injection),
@@ -412,6 +552,28 @@ export async function interactiveConfiguration(): Promise<{
 			},
 		],
 	});
+	let restAuthorizationProbes = defaults.restAuthorizationProbes ?? [];
+	let restAuthorizationMutationsEnabled =
+		defaults.restAuthorizationMutationsEnabled ?? false;
+	if (protocol === "rest" && suites.includes(TestSuites.rest_authorization)) {
+		const probes = await input({
+			message:
+				"REST authorization probes (JSON array; see the configuration reference):",
+			default: safeStringify(restAuthorizationProbes),
+		});
+		restAuthorizationProbes = JSON.parse(probes);
+		if (
+			restAuthorizationProbes.some(
+				(probe) => !["GET", "HEAD", "OPTIONS"].includes(probe.method),
+			)
+		) {
+			restAuthorizationMutationsEnabled = await confirm({
+				message:
+					"Allow non-read-only REST authorization probes? They can change target state.",
+				default: restAuthorizationMutationsEnabled,
+			});
+		}
+	}
 
 	let graphqlMutationsEnabled = defaults.graphqlMutationsEnabled ?? false;
 	let graphqlMutationProbes = defaults.graphqlMutationProbes ?? [];
@@ -445,12 +607,7 @@ export async function interactiveConfiguration(): Promise<{
 		graphqlAuthorizationProbes = JSON.parse(probes);
 	}
 
-	const save = await confirm({
-		message: "Save configuration ?",
-		default: false,
-	});
-
-	const response: TrashPandaConfiguration = {
+	let response: TrashPandaConfiguration = {
 		protocol,
 		swagger,
 		schema,
@@ -458,6 +615,8 @@ export async function interactiveConfiguration(): Promise<{
 		graphqlAuthorizationProbes,
 		graphqlMutationsEnabled,
 		graphqlMutationProbes,
+		restAuthorizationProbes,
+		restAuthorizationMutationsEnabled,
 		api,
 		user,
 		password: blankToUndefined(password) ?? defaults.password,
@@ -468,6 +627,11 @@ export async function interactiveConfiguration(): Promise<{
 		match: match.split(";"),
 		suites: suites,
 	};
+	response = await promptRestAuthorizationUsers(response);
+	const save = await confirm({
+		message: "Save configuration ?",
+		default: false,
+	});
 
 	if (save) {
 		fs.writeFileSync(

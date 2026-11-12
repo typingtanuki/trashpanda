@@ -29,6 +29,10 @@ const {
 const {
 	allStrings,
 } = require("../dist/generators/utils/strings/all-strings.js");
+const http = require("node:http");
+const {
+	addRestAuthorizationTests,
+} = require("../dist/tests/rest-authorization-tests.js");
 
 test("API injection probes are opt-in, bounded, and report only heuristic error signatures", () => {
 	const sqlProbe = { reasonOfInterest: "SQL Injection" };
@@ -85,6 +89,101 @@ test("API injection probes are opt-in, bounded, and report only heuristic error 
 	);
 });
 
+test("REST authorization probes validate explicit access expectations for two users", async () => {
+	const { FileReporter } = require("../dist/utils/file-reporter.js");
+	const originalCwd = process.cwd();
+	const originalRestReporter = FileReporter.restReporter;
+	const directory = fs.mkdtempSync(
+		path.join(os.tmpdir(), "trashpanda-auth-probe-"),
+	);
+	const requests = [];
+	const server = http.createServer((request, response) => {
+		if (request.url === "/login") {
+			let body = "";
+			request.on("data", (chunk) => {
+				body += chunk;
+			});
+			request.on("end", () => {
+				const { user } = JSON.parse(body);
+				response.writeHead(200, { "content-type": "application/json" });
+				response.end(JSON.stringify({ accessToken: user }));
+			});
+			return;
+		}
+		requests.push({
+			url: request.url,
+			authorization: request.headers.authorization,
+		});
+		const status = request.headers.authorization === "Bearer owner" ? 200 : 404;
+		response.writeHead(status, { "content-type": "application/json" });
+		response.end("{}");
+	});
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		process.chdir(directory);
+		FileReporter.restReporter = new FileReporter("auth-probe");
+		const { port } = server.address();
+		const base = `http://127.0.0.1:${port}`;
+		const configuration = {
+			api: base,
+			loginEndpoint: "/login",
+			loginPayload: JSON.stringify({
+				user: "{username}",
+				password: "{password}",
+			}),
+			user: "",
+			password: "",
+			hasAuth: false,
+			skip: [],
+			match: [],
+			suites: ["rest_authorization"],
+			restAuthorizationUsers: [
+				{ name: "owner", user: "owner", password: "secret-a" },
+				{ name: "other", user: "other", password: "secret-b" },
+			],
+			restAuthorizationProbes: [
+				{
+					name: "other user cannot read owner record",
+					path: "/records/{recordId}",
+					method: "GET",
+					pathParameters: { recordId: "17" },
+					query: { view: "summary" },
+					expectedUserA: "allow",
+					expectedUserB: "reject",
+				},
+			],
+		};
+		const api = {
+			path: "/records/{recordId}",
+			method: "get",
+			resolvedPathParameters: {},
+			resolvedQueryParameters: {},
+			securityHeaders: [],
+			requestContentType: "application/json",
+		};
+		const tests = [];
+		addRestAuthorizationTests(0, tests, api, configuration);
+		assert.equal(tests.length, 1);
+		const result = await tests[0].executor("");
+		assert.equal(result.cause, null);
+		assert.match(result.observation, /owner: HTTP 200; other: HTTP 404/);
+		assert.deepEqual(
+			requests
+				.map(({ url, authorization }) => [url, authorization])
+				.sort((first, second) => first[1].localeCompare(second[1])),
+			[
+				["/records/17?view=summary", "Bearer other"],
+				["/records/17?view=summary", "Bearer owner"],
+			],
+		);
+	} finally {
+		await new Promise((resolve) => server.close(resolve));
+		process.chdir(originalCwd);
+		FileReporter.restReporter = originalRestReporter;
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
+});
+
 test("request bodies preserve falsy JSON values and omit blanks", () => {
 	for (const value of [false, 0, ""]) assert.equal(shouldSendBody(value), true);
 	for (const value of [null, undefined, "OPTIONAL_BLANK"])
@@ -104,8 +203,15 @@ test("saved configurations clear the password", () => {
 		skip: [],
 		match: [],
 		suites: [],
+		restAuthorizationUsers: [
+			{ name: "owner", user: "alice", password: "secret-a" },
+			{ name: "other", user: "bob", password: "secret-b" },
+		],
 	};
-	assert.deepEqual(configurationForSaving(config), { ...config, password: "" });
+	const saved = configurationForSaving(config);
+	assert.equal(saved.password, "");
+	assert.equal(saved.restAuthorizationUsers, undefined);
+	assert.doesNotMatch(JSON.stringify(saved), /secret-a|secret-b/);
 	assert.equal(config.password, "private-password");
 });
 
@@ -162,8 +268,8 @@ test("configuration validation rejects malformed fields and non-HTTP URLs", () =
 		user: "",
 		password: "",
 		hasAuth: false,
-		loginEndpoint: "",
-		loginPayload: "",
+		loginEndpoint: "/login",
+		loginPayload: '{"username":"{username}","password":"{password}"}',
 		skip: [],
 		match: [],
 		suites: [],
@@ -197,6 +303,43 @@ test("configuration validation rejects malformed fields and non-HTTP URLs", () =
 				suites: ["rest_injection_errors"],
 			}),
 		/REST injection probes require protocol=rest/,
+	);
+	const restAuthorizationProbe = {
+		name: "other user cannot read owner record",
+		path: "/records/{recordId}",
+		method: "GET",
+		pathParameters: { recordId: "17" },
+		query: { view: "summary" },
+		expectedUserA: "allow",
+		expectedUserB: "reject",
+	};
+	assert.deepEqual(
+		parseConfiguration({
+			...valid,
+			suites: ["rest_authorization"],
+			restAuthorizationProbes: [restAuthorizationProbe],
+		}).restAuthorizationProbes,
+		[restAuthorizationProbe],
+	);
+	assert.throws(
+		() =>
+			parseConfiguration({
+				...valid,
+				suites: ["rest_authorization"],
+				restAuthorizationProbes: [
+					{ ...restAuthorizationProbe, method: "POST" },
+				],
+			}),
+		/Non-read-only REST authorization probes require explicit opt-in/,
+	);
+	assert.deepEqual(
+		parseConfiguration({
+			...valid,
+			suites: ["rest_authorization"],
+			restAuthorizationProbes: [{ ...restAuthorizationProbe, method: "POST" }],
+			restAuthorizationMutationsEnabled: true,
+		}).restAuthorizationMutationsEnabled,
+		true,
 	);
 	assert.deepEqual(
 		parseConfiguration({

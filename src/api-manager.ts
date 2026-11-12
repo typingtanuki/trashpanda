@@ -21,6 +21,7 @@ import {
 	type TypeDescription,
 } from "./schema/type-description";
 import { addAuthTests } from "./tests/auth-tests";
+import { addRestAuthorizationTests } from "./tests/rest-authorization-tests";
 import { addMalformedRequestTests } from "./tests/malformed-request-tests";
 import { prepareResponseContracts } from "./tests/response-contract-checker";
 import { addInvalidBodiesTests } from "./tests/invalid-body-tests";
@@ -86,6 +87,21 @@ export class ApiManager {
 		const paths = apiInfo.paths;
 
 		const out: TestsForApi = {};
+		if (this.configuration.suites.includes(TestSuites.rest_authorization)) {
+			for (const probe of this.configuration.restAuthorizationProbes ?? []) {
+				if (
+					!apis.some(
+						(api) =>
+							api.path === probe.path &&
+							api.method.toUpperCase() === probe.method,
+					)
+				) {
+					throw new Error(
+						`REST authorization probe ${probe.name} does not match an OpenAPI operation`,
+					);
+				}
+			}
+		}
 		const bar = CliManager.makeBar(
 			apis.length,
 			"Generating tests",
@@ -228,6 +244,7 @@ export class ApiManager {
 		if (this.configuration.hasAuth) {
 			index = addAuthTests(index, out, testParameters, this.configuration);
 		}
+		index = addRestAuthorizationTests(index, out, api, this.configuration);
 		index = addValidDataTests(index, out, testParameters, this.configuration);
 		index = addInvalidDataTests(index, out, testParameters, this.configuration);
 		addInvalidBodiesTests(index, out, testParameters, this.configuration);

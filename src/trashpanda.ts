@@ -9,6 +9,7 @@ import { BarType, CliManager } from "./utils/cli-manager";
 import {
 	interactiveConfiguration,
 	parseConfiguration,
+	promptRestAuthorizationUsers,
 	type TrashPandaConfiguration,
 } from "./utils/configurator";
 import { FileReporter } from "./utils/file-reporter";
@@ -39,8 +40,8 @@ async function trash(args: string[]): Promise<void> {
 		const configFile = args[configIndex + 1];
 		if (!configFile) throw new Error("--config requires a JSON file path");
 		const configPath = path.resolve(configFile);
-		config = parseConfiguration(
-			JSON.parse(fs.readFileSync(configPath, "utf8")),
+		config = await promptRestAuthorizationUsers(
+			parseConfiguration(JSON.parse(fs.readFileSync(configPath, "utf8"))),
 		);
 		projectName = path.basename(configPath, path.extname(configPath));
 		FileReporter.restReporter = new FileReporter(`${projectName}-rest`);

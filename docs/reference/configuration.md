@@ -30,6 +30,27 @@ Configuration is prompted interactively and optionally saved as `trashpanda-<pro
 }
 ```
 
+`rest_authorization` runs caller-defined probes for the two identities prompted during setup. `path` must match an OpenAPI path; `pathParameters`, `query`, and `body` supply the request data. Each identity has an explicit expected result:
+
+```json
+{
+	"suites": ["rest_authorization"],
+	"restAuthorizationProbes": [
+		{
+			"name": "other user cannot read owner record",
+			"path": "/records/{recordId}",
+			"method": "GET",
+			"pathParameters": { "recordId": "17" },
+			"query": { "view": "summary" },
+			"expectedUserA": "allow",
+			"expectedUserB": "reject"
+		}
+	]
+}
+```
+
+Credentials are prompted at setup/run time and are not saved in JSON. Only GET, HEAD, and OPTIONS run without additional approval. Non-read-only methods require `"restAuthorizationMutationsEnabled": true` and setup confirmation; successful writes are not rolled back.
+
 For a mutation-suite probe, provide both operations and explicitly enable it:
 
 ```json
