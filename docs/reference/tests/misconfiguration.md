@@ -1,0 +1,5 @@
+# REST misconfiguration observations
+
+The opt-in `rest_security_posture` suite adds one synthetic `Origin` header to GET, HEAD, and OPTIONS requests generated from OpenAPI. It reports informational observations when a response reflects that origin while enabling credentials, combines wildcard origins with credentials, omits HSTS on HTTPS, omits `X-Content-Type-Options` on JSON responses, or permits public/positive-age caching on a secured operation. An API configured with `http://` is also reported as cleartext transport. These are evidence-based review prompts, not confirmed vulnerabilities; CORS exploitability requires browser-context testing, which this suite does not perform.
+
+TrashPanda does not enumerate service, documentation, or debug endpoints and does not try default credentials. It scans only schema-described operations. TLS versions, certificate configuration, and handshake behavior are delegated to the HTTP client and are not assessed directly. The suite sends no state-changing requests of its own.

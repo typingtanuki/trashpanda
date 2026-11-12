@@ -231,8 +231,19 @@ export class ApiManager {
 			});
 		});
 
+		const postureApi =
+			this.configuration.suites.includes(TestSuites.rest_security_posture) &&
+			["GET", "HEAD", "OPTIONS"].includes(api.method.toUpperCase())
+				? {
+						...api,
+						requestHeaders: {
+							...api.requestHeaders,
+							Origin: "https://trashpanda-probe.invalid",
+						},
+					}
+				: api;
 		const testParameters: TestGeneratorParameters = {
-			api,
+			api: postureApi,
 			validBodies,
 			validLargeBodies,
 			invalidBodies,

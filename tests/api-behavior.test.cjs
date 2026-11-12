@@ -38,6 +38,9 @@ const {
 	addRestAuthorizationTests,
 } = require("../dist/tests/rest-authorization-tests.js");
 const { addAuthTests } = require("../dist/tests/auth-tests.js");
+const {
+	inspectSecurityPosture,
+} = require("../dist/tests/security-posture-observation.js");
 
 test("API injection probes are opt-in, bounded, and report only heuristic error signatures", () => {
 	const sqlProbe = { reasonOfInterest: "SQL Injection" };
@@ -191,6 +194,45 @@ test("unsigned JWT probes run against protected read-only REST operations", asyn
 		await new Promise((resolve) => server.close(resolve));
 		FileReporter.restReporter = originalRestReporter;
 	}
+});
+
+test("REST posture observations flag CORS, cache, and transport evidence without confirming vulnerabilities", () => {
+	const origin = "https://trashpanda-probe.invalid";
+	const api = {
+		method: "GET",
+		securityHeaders: ["Authorization"],
+		requestHeaders: { Origin: origin },
+	};
+	const response = {
+		status: 200,
+		responseHeaders: {
+			"access-control-allow-origin": origin,
+			"access-control-allow-credentials": "true",
+			"cache-control": "public, max-age=60",
+		},
+	};
+	const observations = inspectSecurityPosture(
+		api,
+		response,
+		"http://api.test",
+		true,
+	);
+	assert.match(observations.join(" "), /CORS response reflects/);
+	assert.match(observations.join(" "), /permits caching/);
+	assert.match(observations.join(" "), /cleartext HTTP/);
+	assert.equal(
+		inspectSecurityPosture(
+			{ ...api, method: "POST" },
+			response,
+			"http://api.test",
+			true,
+		).length,
+		0,
+	);
+	assert.equal(
+		inspectSecurityPosture(api, response, "http://api.test", false).length,
+		0,
+	);
 });
 
 test("REST authorization probes validate explicit access expectations for two users", async () => {

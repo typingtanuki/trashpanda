@@ -25,6 +25,7 @@ export enum TestSuites {
 	rest_file_path = "rest_file_path",
 	rest_authorization = "rest_authorization",
 	rest_jwt_unsigned = "rest_jwt_unsigned",
+	rest_security_posture = "rest_security_posture",
 	graphql_resource_exhaustion = "graphql_resource_exhaustion",
 	graphql_batching = "graphql_batching",
 	graphql_schema_discovery = "graphql_schema_discovery",
@@ -184,6 +185,16 @@ const configurationSchema = z
 				code: "custom",
 				path: ["hasAuth"],
 				message: "JWT bearer probes require configured authentication",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.rest_security_posture) &&
+			configuration.protocol === "graphql"
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["suites"],
+				message: "REST security posture checks require protocol=rest",
 			});
 		}
 		if (
@@ -534,6 +545,11 @@ export async function interactiveConfiguration(): Promise<{
 				name: "REST unsigned-JWT bearer checks (read-only operations)",
 				value: TestSuites.rest_jwt_unsigned,
 				checked: defaults.suites.includes(TestSuites.rest_jwt_unsigned),
+			},
+			{
+				name: "REST CORS, security-header, and cache observations (read-only)",
+				value: TestSuites.rest_security_posture,
+				checked: defaults.suites.includes(TestSuites.rest_security_posture),
 			},
 			{
 				name: "Side Injection",

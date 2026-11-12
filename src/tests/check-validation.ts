@@ -20,6 +20,7 @@ import { makeCurlCommand } from "../report/file-reporter";
 import { PerformanceChecker } from "./performance-checker";
 import { inspectInjectionObservation } from "./injection-observation";
 import { inspectFilePathObservation } from "./file-path-observation";
+import { inspectSecurityPosture } from "./security-posture-observation";
 import {
 	checkMethodBehavior,
 	checkResponseContract,
@@ -280,6 +281,12 @@ export async function checkValidation(
 			body,
 			response.responseText,
 			configuration.suites.includes(TestSuites.rest_file_path),
+		),
+		...inspectSecurityPosture(
+			api,
+			response,
+			configuration.api,
+			configuration.suites.includes(TestSuites.rest_security_posture),
 		),
 	].filter((observation): observation is string => !!observation);
 	const observation = observations.join("; ");
