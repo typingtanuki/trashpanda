@@ -37,6 +37,7 @@ const http = require("node:http");
 const {
 	addRestAuthorizationTests,
 } = require("../dist/tests/rest-authorization-tests.js");
+const { addAuthTests } = require("../dist/tests/auth-tests.js");
 
 test("API injection probes are opt-in, bounded, and report only heuristic error signatures", () => {
 	const sqlProbe = { reasonOfInterest: "SQL Injection" };
@@ -127,6 +128,69 @@ test("REST file-path probes are opt-in and flag recognizable file disclosure", (
 		inspectFilePathObservation(pathValues[0], "ordinary response", true),
 		undefined,
 	);
+});
+
+test("unsigned JWT probes run against protected read-only REST operations", async () => {
+	const { FileReporter } = require("../dist/utils/file-reporter.js");
+	const originalRestReporter = FileReporter.restReporter;
+	const requests = [];
+	const server = http.createServer((request, response) => {
+		requests.push(request.headers.authorization);
+		response.writeHead(401, { "content-type": "application/json" });
+		response.end("{}");
+	});
+	try {
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const { port } = server.address();
+		FileReporter.restReporter = { append: () => {} };
+		const api = {
+			path: "/resource",
+			rootPath: "/resource",
+			duration: 0,
+			method: "GET",
+			securityHeaders: ["Authorization"],
+			possibleStatuses: ["200"],
+			body: {},
+			resolvedPathParameters: {},
+			resolvedQueryParameters: {},
+		};
+		const body = {
+			value: null,
+			pathOfInterest: ".",
+			reasonOfInterest: "no body",
+			series: "Valid",
+		};
+		const tests = [];
+		addAuthTests(
+			0,
+			tests,
+			{
+				api,
+				validBodies: [body],
+				validLargeBodies: [],
+				invalidBodies: [],
+				validQueryParameterVariations: [],
+				invalidQueryParameterVariations: [],
+				validPathParameterVariations: [],
+				invalidPathParameterVariations: [],
+			},
+			{
+				api: `http://127.0.0.1:${port}`,
+				suites: [TestSuites.rest_jwt_unsigned],
+			},
+		);
+		const probe = tests.find(({ name }) => name.includes("Unsigned JWT"));
+		assert.ok(probe);
+		const result = await probe.executor("");
+		assert.equal(result.cause, null);
+		assert.ok(
+			requests[0].startsWith("Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."),
+		);
+		assert.ok(requests[0].endsWith("."));
+	} finally {
+		await new Promise((resolve) => server.close(resolve));
+		FileReporter.restReporter = originalRestReporter;
+	}
 });
 
 test("REST authorization probes validate explicit access expectations for two users", async () => {
@@ -315,6 +379,14 @@ test("configuration validation rejects malformed fields and non-HTTP URLs", () =
 		suites: [],
 	};
 	assert.deepEqual(parseConfiguration(valid), valid);
+	assert.throws(
+		() =>
+			parseConfiguration({
+				...valid,
+				suites: [TestSuites.rest_jwt_unsigned],
+			}),
+		/JWT bearer probes require configured authentication/,
+	);
 	assert.deepEqual(
 		parseConfiguration({
 			...valid,
