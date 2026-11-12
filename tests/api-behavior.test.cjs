@@ -27,8 +27,12 @@ const {
 	inspectInjectionObservation,
 } = require("../dist/tests/injection-observation.js");
 const {
+	inspectFilePathObservation,
+} = require("../dist/tests/file-path-observation.js");
+const {
 	allStrings,
 } = require("../dist/generators/utils/strings/all-strings.js");
+const { TestSuites } = require("../dist/utils/configurator.js");
 const http = require("node:http");
 const {
 	addRestAuthorizationTests,
@@ -86,6 +90,42 @@ test("API injection probes are opt-in, bounded, and report only heuristic error 
 	assert.equal(
 		injectionValues.some(({ value }) => /DROP TABLE|EXEC\s+sp_/i.test(value)),
 		false,
+	);
+});
+
+test("REST file-path probes are opt-in and flag recognizable file disclosure", () => {
+	const pathValues = allStrings("path", undefined, undefined, [
+		TestSuites.rest_file_path,
+	]).filter(
+		({ reasonOfInterest }) => reasonOfInterest === "File path traversal",
+	);
+	assert.equal(pathValues.length, 6);
+	assert.ok(pathValues.every(({ value }) => value.length <= 40));
+	assert.equal(
+		allStrings("path", undefined, undefined, []).some(
+			({ reasonOfInterest }) => reasonOfInterest === "File path traversal",
+		),
+		false,
+	);
+	assert.equal(
+		allStrings("description", undefined, undefined, [
+			TestSuites.rest_file_path,
+		]).some(
+			({ reasonOfInterest }) => reasonOfInterest === "File path traversal",
+		),
+		false,
+	);
+	assert.match(
+		inspectFilePathObservation(
+			pathValues[0],
+			"root:x:0:0:root:/root:/bin/bash",
+			true,
+		),
+		/Unix passwd entry/,
+	);
+	assert.equal(
+		inspectFilePathObservation(pathValues[0], "ordinary response", true),
+		undefined,
 	);
 });
 

@@ -19,6 +19,7 @@ import type { ApiResponseDetails } from "../utils/types";
 import { makeCurlCommand } from "../report/file-reporter";
 import { PerformanceChecker } from "./performance-checker";
 import { inspectInjectionObservation } from "./injection-observation";
+import { inspectFilePathObservation } from "./file-path-observation";
 import {
 	checkMethodBehavior,
 	checkResponseContract,
@@ -268,12 +269,20 @@ export async function checkValidation(
 	);
 	cause = cause ?? performanceIssue;
 
-	const observation = inspectInjectionObservation(
-		body,
-		response.responseText,
-		configuration.suites.includes(TestSuites.rest_injection_errors) ||
-			configuration.suites.includes(TestSuites.side_injection),
-	);
+	const observations = [
+		inspectInjectionObservation(
+			body,
+			response.responseText,
+			configuration.suites.includes(TestSuites.rest_injection_errors) ||
+				configuration.suites.includes(TestSuites.side_injection),
+		),
+		inspectFilePathObservation(
+			body,
+			response.responseText,
+			configuration.suites.includes(TestSuites.rest_file_path),
+		),
+	].filter((observation): observation is string => !!observation);
+	const observation = observations.join("; ");
 	return {
 		...response,
 		cause,

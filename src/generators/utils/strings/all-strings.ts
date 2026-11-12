@@ -11,6 +11,7 @@ import {
 	stringsTemplateInjection,
 } from "./strings-api-injection";
 import { stringsSymbols } from "./strings-symbols";
+import { stringsFilePath } from "./strings-file-path";
 import { stringsUnicode } from "./strings-unicode";
 import { TestSuites } from "../../../utils/configurator";
 import type { TrackingValue } from "../../possible-values";
@@ -64,6 +65,7 @@ export function allStrings(
 			: []),
 		...stringsInsultChecker(parameterName, tests),
 		...stringsUnicode(parameterName, tests),
+		...stringsFilePath(parameterName, tests),
 		...stringsSpecialFiles(parameterName, tests),
 		...stringsSymbols(parameterName, tests),
 		...stringsReserved(parameterName),

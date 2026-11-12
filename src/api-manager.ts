@@ -134,7 +134,10 @@ export class ApiManager {
 	): Test[] {
 		const out: Test[] = [];
 
-		const suites = this.configuration.suites ?? [];
+		const configuredSuites = this.configuration.suites ?? [];
+		const suites = ["get", "head", "options"].includes(api.method.toLowerCase())
+			? configuredSuites
+			: removeValue(configuredSuites, TestSuites.rest_file_path);
 		const validBodies = generateValidBodies(api.body, false, refs, suites);
 		if (validBodies.length === 0) {
 			validBodies.push({

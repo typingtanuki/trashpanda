@@ -22,6 +22,7 @@ export enum TestSuites {
 	advanced_strings = "advanced_strings",
 	malformed_requests = "malformed_requests",
 	rest_injection_errors = "rest_injection_errors",
+	rest_file_path = "rest_file_path",
 	rest_authorization = "rest_authorization",
 	graphql_resource_exhaustion = "graphql_resource_exhaustion",
 	graphql_batching = "graphql_batching",
@@ -152,6 +153,16 @@ const configurationSchema = z
 				code: "custom",
 				path: ["suites"],
 				message: "REST injection probes require protocol=rest",
+			});
+		}
+		if (
+			configuration.suites.includes(TestSuites.rest_file_path) &&
+			configuration.protocol === "graphql"
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["suites"],
+				message: "REST file-path probes require protocol=rest",
 			});
 		}
 		if (
@@ -492,6 +503,11 @@ export async function interactiveConfiguration(): Promise<{
 				name: "REST authorization comparisons (two users)",
 				value: TestSuites.rest_authorization,
 				checked: defaults.suites.includes(TestSuites.rest_authorization),
+			},
+			{
+				name: "REST file-path traversal checks (read-only operations)",
+				value: TestSuites.rest_file_path,
+				checked: defaults.suites.includes(TestSuites.rest_file_path),
 			},
 			{
 				name: "Side Injection",
