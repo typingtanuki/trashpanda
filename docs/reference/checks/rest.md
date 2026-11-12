@@ -14,5 +14,6 @@ REST checks discover paths and methods from OpenAPI and generate HTTP requests f
 | Large payloads                | Add selected large body and parameter values.                                               | [Large payloads](../tests/large-payloads.md)                                                   |
 | Framework and cloud           | Report opt-in framework/platform response-header fingerprints.                              | [Framework/cloud fingerprints](../tests/platform-fingerprints.md)                              |
 | Performance                   | Compare individual request duration with the configured/default threshold.                  | [Performance](../tests/performance.md)                                                         |
+| Rate limiting                 | Issue a bounded request burst and record HTTP 429 plus rate-limit metadata.                 | [Rate-limit checks](../tests/rate-limits.md)                                                   |
 
-REST request bodies must use `application/json`; only HTTP bearer authentication is supported. These checks do not establish database state or concurrent capacity.
+REST request bodies must use `application/json`; HTTP bearer and OAuth2 authentication are supported for role/scope interpretation. These checks do not establish database state or concurrent capacity.

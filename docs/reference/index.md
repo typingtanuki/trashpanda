@@ -14,7 +14,7 @@
 - [SOAP API checks](tests/soap.md)
 - [Postman collection checks](tests/postman.md)
 - [TLS posture checks](tests/tls.md)
-
+- [REST rate-limit checks](tests/rate-limits.md)
 
 - [OpenAPI roles and scopes checks](tests/rest-roles-scopes.md)
 ## Existing suite references

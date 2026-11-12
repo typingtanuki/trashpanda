@@ -21,6 +21,7 @@ import {
 	type TypeDescription,
 } from "./schema/type-description";
 import { addAuthTests } from "./tests/auth-tests";
+import { addRestRateLimitTests } from "./tests/rest-rate-limit-tests";
 import { addRestRoleScopeTests } from "./tests/rest-role-scope-tests";
 import { addRestAuthorizationTests } from "./tests/rest-authorization-tests";
 import { addMalformedRequestTests } from "./tests/malformed-request-tests";
@@ -268,6 +269,15 @@ export class ApiManager {
 			this.configuration,
 			validQueryParameterVariations,
 			validPathParameterVariations,
+		);
+		index = addRestRateLimitTests(
+			index,
+			out,
+			api,
+			this.configuration,
+			validQueryParameterVariations,
+			validPathParameterVariations,
+			validBodies,
 		);
 		index = addValidDataTests(index, out, testParameters, this.configuration);
 		index = addInvalidDataTests(index, out, testParameters, this.configuration);

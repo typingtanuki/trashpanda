@@ -35,6 +35,7 @@ export enum TestSuites {
 	graphql_authorization = "graphql_authorization",
 	graphql_mutation_safety = "graphql_mutation_safety",
 	graphql_injection_errors = "graphql_injection_errors",
+	rest_rate_limits = "rest_rate_limits",
 }
 
 const configurationSchema = z
@@ -127,6 +128,9 @@ const configurationSchema = z
 				}),
 			)
 			.optional(),
+		restRateLimitRequests: z.number().int().min(2).max(20).optional(),
+		restRateLimitExpect429: z.boolean().optional(),
+		restRateLimitMutationsEnabled: z.boolean().optional(),
 		restAuthorizationMutationsEnabled: z.boolean().optional(),
 		api: z
 			.string()
@@ -145,6 +149,16 @@ const configurationSchema = z
 		suites: z.array(z.nativeEnum(TestSuites)),
 	})
 	.superRefine((configuration, context) => {
+		if (
+			configuration.suites.includes(TestSuites.rest_rate_limits) &&
+			configuration.protocol !== "rest"
+		) {
+			context.addIssue({
+				code: "custom",
+				path: ["suites"],
+				message: "REST rate-limit checks require protocol=rest",
+			});
+		}
 		if (configuration.protocol === "soap") {
 			if (!configuration.wsdl) {
 				context.addIssue({
@@ -463,6 +477,9 @@ export interface TrashPandaConfiguration {
 		expectedUserB: "allow" | "reject";
 	}>;
 	restAuthorizationMutationsEnabled?: boolean;
+	restRateLimitRequests?: number;
+	restRateLimitExpect429?: boolean;
+	restRateLimitMutationsEnabled?: boolean;
 	api: string;
 	user: string;
 	password: string;
@@ -713,6 +730,11 @@ export async function interactiveConfiguration(): Promise<{
 				checked: defaults.suites.includes(TestSuites.performance),
 			},
 			{
+				name: "REST API rate-limit checks (bounded request burst)",
+				value: TestSuites.rest_rate_limits,
+				checked: defaults.suites.includes(TestSuites.rest_rate_limits),
+			},
+			{
 				name: "REST injection and backend-error observations",
 				value: TestSuites.rest_injection_errors,
 				checked: defaults.suites.includes(TestSuites.rest_injection_errors),
@@ -813,6 +835,27 @@ export async function interactiveConfiguration(): Promise<{
 			},
 		],
 	});
+	let restRateLimitRequests = defaults.restRateLimitRequests ?? 5;
+	let restRateLimitExpect429 = defaults.restRateLimitExpect429 ?? false;
+	let restRateLimitMutationsEnabled =
+		defaults.restRateLimitMutationsEnabled ?? false;
+	if (protocol === "rest" && suites.includes(TestSuites.rest_rate_limits)) {
+		restRateLimitRequests = Number(
+			await input({
+				message: "Rate-limit request budget per operation (2–20):",
+				default: String(restRateLimitRequests),
+			}),
+		);
+		restRateLimitExpect429 = await confirm({
+			message: "Require an HTTP 429 response within this request budget?",
+			default: restRateLimitExpect429,
+		});
+		restRateLimitMutationsEnabled = await confirm({
+			message:
+				"Include state-changing operations? Repeated requests may mutate target state.",
+			default: restRateLimitMutationsEnabled,
+		});
+	}
 	let restAuthorizationProbes = defaults.restAuthorizationProbes ?? [];
 	let restAuthorizationMutationsEnabled =
 		defaults.restAuthorizationMutationsEnabled ?? false;
@@ -896,6 +939,9 @@ export async function interactiveConfiguration(): Promise<{
 		graphqlMutationProbes,
 		restAuthorizationProbes,
 		restAuthorizationMutationsEnabled,
+		restRateLimitRequests,
+		restRateLimitExpect429,
+		restRateLimitMutationsEnabled,
 		restRoleScopeIdentities,
 		api,
 		user,
