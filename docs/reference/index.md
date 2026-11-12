@@ -11,6 +11,7 @@
 - [Runtime behavior](runtime.md)
 - [GraphQL support](graphql.md)
 - [WSDL definition parsing](tests/wsdl.md)
+- [SOAP API checks](tests/soap.md)
 
 ## Existing suite references
 

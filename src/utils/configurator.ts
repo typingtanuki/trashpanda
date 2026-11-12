@@ -37,8 +37,10 @@ export enum TestSuites {
 
 const configurationSchema = z
 	.object({
-		protocol: z.enum(["rest", "graphql"]).optional(),
+		protocol: z.enum(["rest", "graphql", "soap"]).optional(),
 		swagger: z.string().optional(),
+		wsdl: z.string().optional(),
+		soapOperations: z.array(z.string().min(1)).max(20).optional(),
 		schema: z.string().optional(),
 		introspectSchema: z.boolean().optional(),
 		graphqlAuthorizationProbes: z
@@ -126,6 +128,33 @@ const configurationSchema = z
 		suites: z.array(z.nativeEnum(TestSuites)),
 	})
 	.superRefine((configuration, context) => {
+		if (configuration.protocol === "soap") {
+			if (!configuration.wsdl) {
+				context.addIssue({
+					code: "custom",
+					path: ["wsdl"],
+					message: "SOAP protocol requires a WSDL 1.1 definition path or URL",
+				});
+			}
+			if (!configuration.soapOperations?.length) {
+				context.addIssue({
+					code: "custom",
+					path: ["soapOperations"],
+					message:
+						"Select SOAP operations explicitly; each selected operation may execute a state-changing request",
+				});
+			}
+			if (
+				new Set(configuration.soapOperations ?? []).size !==
+				(configuration.soapOperations ?? []).length
+			) {
+				context.addIssue({
+					code: "custom",
+					path: ["soapOperations"],
+					message: "SOAP operation selections must be unique",
+				});
+			}
+		}
 		if (
 			configuration.protocol === "graphql" &&
 			!configuration.schema &&
@@ -301,7 +330,7 @@ const configurationSchema = z
 				message: "Endpoint schema introspection is only available for GraphQL",
 			});
 		}
-		if (configuration.protocol !== "graphql" && !configuration.swagger) {
+		if (configuration.protocol === "rest" && !configuration.swagger) {
 			context.addIssue({
 				code: "custom",
 				path: ["swagger"],
@@ -323,8 +352,10 @@ export function configurationForSaving(
 }
 
 export interface TrashPandaConfiguration {
-	protocol?: "rest" | "graphql";
+	protocol?: "rest" | "graphql" | "soap";
 	swagger?: string;
+	wsdl?: string;
+	soapOperations?: string[];
 	schema?: string;
 	introspectSchema?: boolean;
 	graphqlAuthorizationProbes?: Array<{
@@ -406,6 +437,8 @@ export async function interactiveConfiguration(): Promise<{
 	let defaults: TrashPandaConfiguration = {
 		protocol: "rest",
 		swagger: "",
+		wsdl: "",
+		soapOperations: [],
 		schema: "",
 		api: "",
 		user: "",
@@ -457,6 +490,7 @@ export async function interactiveConfiguration(): Promise<{
 		choices: [
 			{ name: "REST (OpenAPI/Swagger)", value: "rest" },
 			{ name: "GraphQL", value: "graphql" },
+			{ name: "SOAP (WSDL 1.1)", value: "soap" },
 		],
 		default: defaults.protocol ?? "rest",
 	});
@@ -467,6 +501,26 @@ export async function interactiveConfiguration(): Promise<{
 					default: blankToUndefined(defaults.swagger ?? ""),
 				})
 			: "";
+	const wsdl =
+		protocol === "soap"
+			? await input({
+					message: "URL or path to the WSDL 1.1 definition:",
+					default: blankToUndefined(defaults.wsdl ?? ""),
+				})
+			: "";
+	const soapOperations =
+		protocol === "soap"
+			? (
+					await input({
+						message:
+							"Explicit SOAP operation selectors (comma-separated service.port.operation):",
+						default: defaults.soapOperations?.join(", ") ?? "",
+					})
+				)
+					.split(",")
+					.map((operation) => operation.trim())
+					.filter(Boolean)
+			: [];
 	const introspectSchema =
 		protocol === "graphql"
 			? await confirm({
@@ -686,8 +740,9 @@ export async function interactiveConfiguration(): Promise<{
 	let response: TrashPandaConfiguration = {
 		protocol,
 		swagger,
+		wsdl,
+		soapOperations,
 		schema,
-		introspectSchema,
 		graphqlAuthorizationProbes,
 		graphqlMutationsEnabled,
 		graphqlMutationProbes,

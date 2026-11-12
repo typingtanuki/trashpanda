@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { ApiManager } from "./api-manager";
 import { GraphQLManager } from "./graphql/graphql-manager";
+import { SoapManager } from "./soap/soap-manager";
 import { Reporter } from "./report/reporter";
 import { BarType, CliManager } from "./utils/cli-manager";
 import {
@@ -57,7 +58,9 @@ async function trash(args: string[]): Promise<void> {
 	const apiManager =
 		config.protocol === "graphql"
 			? new GraphQLManager(config)
-			: new ApiManager(config);
+			: config.protocol === "soap"
+				? new SoapManager(config)
+				: new ApiManager(config);
 	const apis = await apiManager.scanApis(apiArgs);
 
 	if (

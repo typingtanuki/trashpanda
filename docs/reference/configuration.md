@@ -4,11 +4,13 @@ Configuration is prompted interactively and optionally saved as `trashpanda-<pro
 
 | Field                           | Meaning                                                                                                                                                                                            |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `protocol`                      | `rest` (default for older configs) or `graphql`.                                                                                                                                                   |
+| `protocol`                      | `rest` (default for older configs), `graphql`, or `soap`.                                                                                                                                          |
 | `swagger`                       | REST OpenAPI/Swagger source, local path or URL.                                                                                                                                                    |
+| `wsdl`                          | SOAP WSDL 1.1 source, local path or HTTP(S) URL.                                                                                                                                                   |
+| `soapOperations`                | Explicit `service.port.operation` selectors allowed to run. Required for SOAP; max 20.                                                                                                             |
 | `schema`                        | Local GraphQL SDL file path when `protocol` is `graphql` and `introspectSchema` is false.                                                                                                          |
 | `introspectSchema`              | Set to `true` to import the schema from the configured GraphQL endpoint.                                                                                                                           |
-| `api`                           | REST base URL or GraphQL HTTP endpoint URL.                                                                                                                                                        |
+| `api`                           | REST base URL, GraphQL endpoint, or SOAP target base URL. SOAP binding endpoints must share this URL's origin.                                                                                     |
 | `hasAuth`                       | Whether to obtain and use an authentication token.                                                                                                                                                 |
 | `user`, `password`              | Login credentials. Blank input reuses a password only from a loaded legacy config.                                                                                                                 |
 | `loginEndpoint`, `loginPayload` | Login request endpoint and payload.                                                                                                                                                                |
@@ -25,6 +27,8 @@ Configuration is prompted interactively and optionally saved as `trashpanda-<pro
 `rest_platform_fingerprints` reports matches from response-header signatures without sending extra requests. These are informational hints; see [framework/cloud fingerprint limits](tests/platform-fingerprints.md).
 
 Protocol boundaries and unsupported WebSocket, gRPC, and HTTP request-smuggling checks are documented in [API protocol support](tests/protocol-support.md).
+
+SOAP configuration requires explicit operation selection because valid SOAP requests can mutate state. It generates one valid and one malformed-envelope probe per selected operation. See [SOAP API checks](tests/soap.md) for selector format, limits, and endpoint restrictions.
 
 Passive traffic analysis, HAR import, content crawling, and browser discovery are out of scope; see the [passive-analysis decision](tests/passive-analysis.md).
 
