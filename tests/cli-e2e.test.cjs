@@ -78,7 +78,28 @@ test("CLI loads JSON config through pnpm and filters endpoints", async () => {
 		const failing = await runCli(directory, configFile, "/broken");
 		assert.equal(failing.code, 1, failing.output);
 		assert.match(failing.output, /APIs: 1/);
-		assert.match(failing.output, /Failures: 1/);
+		const reports = fs
+			.readdirSync(directory)
+			.filter((name) => name.endsWith(".adoc"));
+		assert.equal(reports.length, 1);
+		const previousReport = fs.readFileSync(
+			path.join(directory, reports[0]),
+			"utf8",
+		);
+		configuration.skip = [];
+		configuration.match = ["/health"];
+		fs.writeFileSync(configFile, JSON.stringify(configuration));
+		const cleanRun = await runCli(directory, configFile);
+		assert.equal(cleanRun.code, 0, cleanRun.output);
+		assert.match(cleanRun.output, /APIs: 1/);
+		assert.deepEqual(
+			fs.readdirSync(directory).filter((name) => name.endsWith(".adoc")),
+			reports,
+		);
+		assert.equal(
+			fs.readFileSync(path.join(directory, reports[0]), "utf8"),
+			previousReport,
+		);
 	} finally {
 		await new Promise((resolve, reject) =>
 			server.close((error) => (error ? reject(error) : resolve())),

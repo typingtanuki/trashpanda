@@ -9,7 +9,6 @@ import {
 	select,
 } from "@inquirer/prompts";
 
-import { FileReporter } from "./file-reporter";
 import { safeStringify } from "./safe-stringify";
 import { z } from "zod";
 
@@ -966,9 +965,6 @@ export async function interactiveConfiguration(): Promise<{
 			safeStringify(configurationForSaving(response), null, 4),
 		);
 	}
-
-	FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
-	FileReporter.errorReporter = new FileReporter(`${projectName}-errors`);
 
 	return {
 		projectName,

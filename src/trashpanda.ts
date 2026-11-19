@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { confirm } from "@inquirer/prompts";
 import fs from "node:fs";
 import path from "node:path";
@@ -52,8 +53,6 @@ async function trash(args: string[]): Promise<void> {
 			),
 		);
 		projectName = path.basename(configPath, path.extname(configPath));
-		FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
-		FileReporter.errorReporter = new FileReporter(`${projectName}-errors`);
 		CliManager.noBars = true;
 		apiArgs = cliArgs.filter(
 			(_, index) => index !== configIndex && index !== configIndex + 1,
@@ -61,6 +60,10 @@ async function trash(args: string[]): Promise<void> {
 	} else {
 		({ config, projectName } = await interactiveConfiguration());
 	}
+
+	projectName = `${projectName}-${randomUUID()}`;
+	FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
+	FileReporter.errorReporter = new FileReporter(`${projectName}-errors`);
 
 	const apiManager =
 		config.protocol === "graphql"
