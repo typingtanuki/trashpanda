@@ -19,12 +19,16 @@ Configure at least two identities with roles/scopes. Their login credentials are
 
 ```json
 {
-  "protocol": "rest",
-  "suites": ["rest_roles_scopes"],
-  "restRoleScopeIdentities": [
-    { "name": "report reader", "roles": ["report-reader"], "scopes": ["reports:read"] },
-    { "name": "basic user", "roles": [], "scopes": [] }
-  ]
+	"protocol": "rest",
+	"suites": ["rest_roles_scopes"],
+	"restRoleScopeIdentities": [
+		{
+			"name": "report reader",
+			"roles": ["report-reader"],
+			"scopes": ["reports:read"]
+		},
+		{ "name": "basic user", "roles": [], "scopes": [] }
+	]
 }
 ```
 
