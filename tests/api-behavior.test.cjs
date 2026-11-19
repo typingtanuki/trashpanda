@@ -408,8 +408,8 @@ test("failure reports include the title and special response content", async () 
 		url: "http://localhost/items",
 		status: 500,
 		statusText: "Bad <response>",
-		responseText: "bad <response> & details",
-		responseHeaders: {},
+		responseText: "bad | response & details",
+		responseHeaders: { "x-note": "<tag> | 'quote'" },
 		duration: 12,
 	};
 	const errors = ["GET /items first", "GET /items second", "GET /items third"];
@@ -433,9 +433,9 @@ test("failure reports include the title and special response content", async () 
 			"=== 3/3 GET /items third",
 		]);
 		assert.match(report, /TrashPanda's Report for sample/);
-		assert.match(report, /bad <response> & details/);
+		assert.ok(report.includes(String.raw`bad \| response & details`));
 		assert.match(report, /GET \/items/);
-		assert.match(report, /quote/);
+		assert.ok(report.includes(String.raw`<tag> \| 'quote'`));
 	} finally {
 		process.chdir(originalCwd);
 		fs.rmSync(directory, { recursive: true, force: true });

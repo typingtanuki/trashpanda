@@ -155,7 +155,10 @@ export class AsciidocGenerator extends AbstractGenerator {
 				"{set:cellbgcolor:" +
 				bgcolor +
 				"}" +
-				this.escapeCurly(cell.value, cell.preventEscape) +
+				this.escapeCurly(cell.value, cell.preventEscape).replaceAll(
+					"|",
+					String.raw`\|`,
+				) +
 				"\r\n"
 			);
 		}
