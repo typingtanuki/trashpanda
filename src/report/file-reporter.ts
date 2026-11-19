@@ -151,7 +151,9 @@ export class FileReporter {
 
 	async format(tests: TestsForApi): Promise<void> {
 		const totalErrors = Object.values(tests).flatMap((api) =>
-			Object.values(api).flat(),
+			Object.values(api).flatMap((method) =>
+				method.flatMap((test) => test.errors),
+			),
 		).length;
 
 		let i = 0;

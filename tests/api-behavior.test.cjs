@@ -412,12 +412,26 @@ test("failure reports include the title and special response content", async () 
 		responseHeaders: {},
 		duration: 12,
 	};
-	const error = { testName: "GET /items", test: testCase, response };
-	testCase.errors.push(error);
+	const errors = ["GET /items first", "GET /items second", "GET /items third"];
+	testCase.errors.push(
+		...errors.map((testName) => ({ testName, test: testCase, response })),
+	);
+	const cleanTest = {
+		...testCase,
+		name: "successful response",
+		errors: [],
+	};
 	try {
 		process.chdir(directory);
-		await new FileReporter("sample").format({ "/items": { GET: [testCase] } });
+		await new FileReporter("sample").format({
+			"/items": { GET: [testCase, cleanTest] },
+		});
 		const report = fs.readFileSync("trashpanda-sample-_items-0.adoc", "utf8");
+		assert.deepEqual(report.match(/^=== \d+\/\d+ GET \/items \w+$/gm), [
+			"=== 1/3 GET /items first",
+			"=== 2/3 GET /items second",
+			"=== 3/3 GET /items third",
+		]);
 		assert.match(report, /TrashPanda's Report for sample/);
 		assert.match(report, /bad <response> & details/);
 		assert.match(report, /GET \/items/);
