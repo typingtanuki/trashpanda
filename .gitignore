@@ -1,6 +1,7 @@
 .hypothesis
 .idea
 dist
+tsconfig.tsbuildinfo
 node_modules
 trashpanda-*.json
 trashpanda-*.txt
