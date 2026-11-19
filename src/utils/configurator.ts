@@ -954,6 +954,7 @@ export async function interactiveConfiguration(): Promise<{
 	};
 	response = await promptRestAuthorizationUsers(response);
 	response = await promptRestRoleScopeCredentials(response);
+	response = parseConfiguration(response);
 	const save = await confirm({
 		message: "Save configuration ?",
 		default: false,
@@ -968,7 +969,7 @@ export async function interactiveConfiguration(): Promise<{
 
 	return {
 		projectName,
-		config: parseConfiguration(response),
+		config: response,
 	};
 }
 
