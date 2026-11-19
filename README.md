@@ -24,10 +24,10 @@ TrashPanda is an interactive TypeScript command-line tool for testing REST APIs 
 
 ## Requirements and build
 
-Requires Node.js and pnpm, either an OpenAPI/Swagger description for REST or a GraphQL SDL schema (local or imported via endpoint introspection), and a reachable HTTP or HTTPS API endpoint. GraphQL support generates Query/Mutation operations; subscriptions are not supported yet. GraphQL mutation tests can change server state, so use an isolated test environment. REST request bodies use JSON, and HTTP bearer authentication is supported. Install dependencies and build:
+Requires Node.js 24.x and pnpm 12.15.0; the manifest declares the Node.js range and pins pnpm. Other requirements: either an OpenAPI/Swagger description for REST or a GraphQL SDL schema (local or imported via endpoint introspection), and a reachable HTTP or HTTPS API endpoint. GraphQL support generates Query/Mutation operations; subscriptions are not supported yet. GraphQL mutation tests can change server state, so use an isolated test environment. REST request bodies use JSON, and HTTP bearer authentication is supported. Install dependencies and build:
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm build
 ```
 

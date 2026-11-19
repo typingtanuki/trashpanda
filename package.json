@@ -2,6 +2,10 @@
 	"name": "trashpanda",
 	"version": "1.0.0",
 	"main": "dist/trashpanda.js",
+	"packageManager": "pnpm@12.15.0",
+	"engines": {
+		"node": ">=24 <25"
+	},
 	"scripts": {
 		"?info": "Display information about the scripts.",
 		"info": "npm-scripts-info",
