@@ -37,12 +37,13 @@ const logo: string = `
 async function trash(args: string[]): Promise<void> {
 	console.log(logo);
 
-	const configIndex = args.indexOf("--config");
+	const cliArgs = args.filter((arg) => arg !== "--");
+	const configIndex = cliArgs.indexOf("--config");
 	let config: TrashPandaConfiguration;
 	let projectName: string;
-	let apiArgs = args;
+	let apiArgs = cliArgs;
 	if (configIndex >= 0) {
-		const configFile = args[configIndex + 1];
+		const configFile = cliArgs[configIndex + 1];
 		if (!configFile) throw new Error("--config requires a JSON file path");
 		const configPath = path.resolve(configFile);
 		config = await promptRestRoleScopeCredentials(
@@ -54,7 +55,7 @@ async function trash(args: string[]): Promise<void> {
 		FileReporter.restReporter = new FileReporter(`${projectName}-rest`);
 		FileReporter.errorReporter = new FileReporter(`${projectName}-errors`);
 		CliManager.noBars = true;
-		apiArgs = args.filter(
+		apiArgs = cliArgs.filter(
 			(_, index) => index !== configIndex && index !== configIndex + 1,
 		);
 	} else {

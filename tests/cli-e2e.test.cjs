@@ -9,11 +9,17 @@ const { createMockRestServer } = require("../mock/server.cjs");
 function runCli(directory, configFile, endpoint) {
 	return new Promise((resolve, reject) => {
 		const cli = path.resolve(__dirname, "../dist/trashpanda.js");
-		const child = spawn(
-			process.execPath,
-			[cli, "--config", configFile, endpoint],
-			{ cwd: directory },
+		fs.writeFileSync(
+			path.join(directory, "package.json"),
+			JSON.stringify({
+				scripts: { trash: `node "${cli.replaceAll('"', '\\"')}"` },
+			}),
 		);
+		const cliArgs = ["--", "--config", configFile];
+		if (endpoint) cliArgs.push(endpoint);
+		const child = spawn("pnpm", ["--dir", directory, "trash", ...cliArgs], {
+			cwd: directory,
+		});
 		let output = "";
 		child.stdout.setEncoding("utf8");
 		child.stderr.setEncoding("utf8");
@@ -35,7 +41,7 @@ function runCli(directory, configFile, endpoint) {
 	});
 }
 
-test("CLI loads JSON configuration, filters endpoints, and exits nonzero for detected failures", async () => {
+test("CLI loads JSON config through pnpm and filters endpoints", async () => {
 	const server = createMockRestServer();
 	const directory = fs.mkdtempSync(
 		path.join(os.tmpdir(), "trashpanda-cli-e2e-"),
@@ -43,21 +49,27 @@ test("CLI loads JSON configuration, filters endpoints, and exits nonzero for det
 	try {
 		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 		const configFile = path.join(directory, "e2e.json");
-		fs.writeFileSync(
-			configFile,
-			JSON.stringify({
-				swagger: path.resolve(__dirname, "../mock/openapi.yaml"),
-				api: `http://127.0.0.1:${server.address().port}`,
-				user: "",
-				password: "",
-				hasAuth: false,
-				loginEndpoint: "",
-				loginPayload: "",
-				skip: ["/health"],
-				match: [],
-				suites: [],
-			}),
-		);
+		const configuration = {
+			swagger: path.resolve(__dirname, "../mock/openapi.yaml"),
+			api: `http://127.0.0.1:${server.address().port}`,
+			user: "",
+			password: "",
+			hasAuth: false,
+			loginEndpoint: "",
+			loginPayload: "",
+			skip: [],
+			match: ["/health"],
+			suites: [],
+		};
+		fs.writeFileSync(configFile, JSON.stringify(configuration));
+
+		const unfiltered = await runCli(directory, configFile);
+		assert.equal(unfiltered.code, 0, unfiltered.output);
+		assert.match(unfiltered.output, /APIs: 1/);
+
+		configuration.skip = ["/health"];
+		configuration.match = [];
+		fs.writeFileSync(configFile, JSON.stringify(configuration));
 
 		const filtered = await runCli(directory, configFile, "/health");
 		assert.equal(filtered.code, 0, filtered.output);
