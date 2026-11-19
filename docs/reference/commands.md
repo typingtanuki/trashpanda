@@ -12,4 +12,4 @@
 | `pnpm mock:graphql` | Start the local GraphQL mock API on `127.0.0.1:4318` (override with `PORT`).            |
 | `pnpm test:xlarge`  | Build and run optional one-megabyte mock payload tests for REST and GraphQL.            |
 
-The CLI is interactive by default. `pnpm trash -- --config file.json` loads a configuration and runs without prompts. Additional positional arguments filter REST paths or GraphQL operation names by substring.
+The CLI is interactive by default. `pnpm trash -- --config file.json` skips project setup prompts; suites that require credentials can still prompt, so this is not guaranteed unattended mode. Additional positional arguments filter REST paths or GraphQL operation names by substring.

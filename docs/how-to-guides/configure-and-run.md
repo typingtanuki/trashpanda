@@ -2,7 +2,7 @@
 
 1. Build with `pnpm build`, then start with `pnpm trash`.
 2. Choose a project name. The tool looks for `trashpanda-<name>.json` in the current directory and offers to load it.
-3. Choose REST or GraphQL. Supply an OpenAPI definition for REST, or choose local SDL or endpoint introspection for GraphQL, plus the running API endpoint URL. For an unattended run, `pnpm trash -- --config file.json` loads a validated configuration and skips prompts; there is no environment-variable interface.
+3. Choose REST or GraphQL. Supply an OpenAPI definition for REST, or choose local SDL or endpoint introspection for GraphQL, plus the running API endpoint URL. Config-file mode, `pnpm trash -- --config file.json`, loads a validated configuration and skips project setup prompts. Suites that require credentials may still prompt, so a terminal is needed when those prompts apply; there is no environment-variable interface.
 4. Choose authentication and test suites, then optionally save the configuration.
 5. Review endpoint substring filters before confirming execution (interactive runs only).
 
