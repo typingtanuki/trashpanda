@@ -116,8 +116,14 @@ test("CLI runs the TLS suite and writes certificate evidence", async () => {
 			{ cwd: directory, encoding: "utf8", timeout: 10_000 },
 		);
 		assert.match(stdout + stderr, /TLS https:\/\/127\.0\.0\.1:/);
+		const errorLog = (await fsPromises.readdir(directory)).find(
+			(name) =>
+				name.startsWith("trashpanda-tls-config-") &&
+				name.endsWith("-errors.txt"),
+		);
+		assert.ok(errorLog, "run-specific error log exists");
 		const evidence = await fsPromises.readFile(
-			path.join(directory, "trashpanda-tls-config-errors.txt"),
+			path.join(directory, errorLog),
 			"utf8",
 		);
 		assert.match(evidence, /TLS posture evidence/);
