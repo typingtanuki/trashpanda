@@ -9,6 +9,7 @@ The exported `createMockGraphQLServer(options)` test fixture also supports toggl
 ## Correct boundary validation
 
 These POST routes accept valid values and reject values outside the documented schema:
+
 - `/number/minimum`, `/number/maximum`, `/number/bounds`
 - `/string/minimum`, `/string/maximum`, `/string/bounds`
 
@@ -17,6 +18,7 @@ These POST routes accept valid values and reject values outside the documented s
 ## Deliberate contract violations
 
 These routes intentionally violate their OpenAPI contract so the tester should report failures:
+
 - `/undocumented-status` documents `200` but returns `202`.
 - `/parameters/optional-rejected` declares `value` optional but rejects omission.
 - `/parameters/required-accepted` declares `value` required but accepts omission.
