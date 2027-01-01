@@ -22,7 +22,7 @@
 		"?trash": "Unleash the trash pandas",
 		"trash": "node ./dist/trashpanda.js"
 	},
-	"license": "Commercial",
+	"license": "MIT",
 	"description": "A random API validation tester",
 	"dependencies": {
 		"@apidevtools/swagger-parser": "^13.1.0",
